@@ -1,0 +1,14 @@
+{
+  "name": "Teatoria",
+  "short_name": "Teatoria",
+  "lang": "uk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eaefed",
+  "theme_color": "#eaefed",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
