@@ -1,6 +1,6 @@
 // Застосунок відкривається без інтернету. Після зміни файлів збільш номер версії.
-const CACHE = 'teatoria-4';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'forum-cyrillic.woff2', 'forum-latin.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'teatoria-7';
+const FILES = ['./', 'app.js', 'g-aromat.webp', 'g-bilyi.webp', 'g-chervonyi.webp', 'g-haba.webp', 'g-heicha.webp', 'g-shen.webp', 'g-shu.webp', 'g-skrynia.webp', 'g-svii.webp', 'g-ulun-serednii.webp', 'g-ulun-svitlyi.webp', 'g-ulun-temnyi.webp', 'g-zelenyi.webp', 'g-zhovtyi.webp', 'hory.css', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'index.html', 'manifest.webmanifest', 'onest-cyrillic.woff2', 'onest-latin.woff2', 'p-aromat.webp', 'p-bilyi.webp', 'p-chervonyi.webp', 'p-haba.webp', 'p-heicha.webp', 'p-shen.webp', 'p-shu.webp', 'p-svii.webp', 'p-ulun-serednii.webp', 'p-ulun-svitlyi.webp', 'p-ulun-temnyi.webp', 'p-zelenyi.webp', 'p-zhovtyi.webp', 'style.css', 'tuman.webp'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE)

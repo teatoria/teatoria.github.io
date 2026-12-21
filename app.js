@@ -1,27 +1,54 @@
 'use strict';
 
-const TYPES = ['Улун', 'Червоний', 'Зелений', 'Білий', 'Шу пуер', 'Шен пуер', 'Габа'];
-// Колір настою і тло для кожного виду
+const TYPES = ['Зелений', 'Жовтий', 'Білий', 'Улун світлий', 'Улун середній', 'Улун темний', 'Червоний',
+  'Шен пуер', 'Шу пуер', 'Хей ча', 'Габа', 'Ароматизований'];
+// Колір настою і тло для кожного виду. Свої типи людини додаються сюди під час запуску.
 const LOOK = {
-  'Улун': ['#d8922f', '#65390f'],
-  'Червоний': ['#c1481f', '#62190f'],
   'Зелений': ['#c3cc62', '#3f5220'],
+  'Жовтий': ['#ecd05a', '#6e5a12'],
   'Білий': ['#efdfa8', '#6d6046'],
-  'Шу пуер': ['#3d1a0d', '#7d4a35'],
+  'Улун світлий': ['#dfc65a', '#4c5a24'],
+  'Улун середній': ['#d8922f', '#65390f'],
+  'Улун темний': ['#b0601f', '#4a2712'],
+  'Червоний': ['#c1481f', '#62190f'],
   'Шен пуер': ['#e3b445', '#59500f'],
+  'Шу пуер': ['#3d1a0d', '#7d4a35'],
+  'Хей ча': ['#6e2c14', '#3d3029'],
   'Габа': ['#dc7a48', '#733048'],
+  'Ароматизований': ['#dcc877', '#3c5a5c'],
   '': ['#a9bab2', '#3a4c45'],
 };
+// Кольори на вибір для свого типу
+const PALETTE = [
+  ['#c3cc62', '#46602a'], ['#efdfa8', '#756a52'], ['#e3b445', '#6b5310'], ['#d8922f', '#7a4310'],
+  ['#c1481f', '#74251a'], ['#5a2412', '#523a30'], ['#d9808f', '#7a3350'], ['#8fb7c9', '#2c5066'],
+];
 // Перший пролив і додаток до кожного наступного, у секундах. Орієнтир для гайвані.
 const STEEP = {
-  'Улун': [15, 5], 'Червоний': [10, 5], 'Зелений': [20, 10], 'Білий': [20, 10],
-  'Шу пуер': [10, 5], 'Шен пуер': [10, 5], 'Габа': [20, 10], '': [15, 5],
+  'Зелений': [20, 10], 'Жовтий': [20, 10], 'Білий': [20, 10],
+  'Улун світлий': [15, 5], 'Улун середній': [15, 5], 'Улун темний': [15, 5], 'Червоний': [10, 5],
+  'Шен пуер': [10, 5], 'Шу пуер': [10, 5], 'Хей ча': [10, 5], 'Габа': [20, 10], 'Ароматизований': [20, 10], '': [15, 5],
 };
+// Тип за словами в назві. Діє перше правило, що збіглося.
+const HINTS = [
+  ['Габа', 'габа|gaba'],
+  ['Ароматизований', 'жасмин|моу лі|молі хуа|ароматизован|османтус|гуй хуа|троянд'],
+  ['Хей ча', 'хей ча|лю бао|любао|фу ча|фу чжуань|ань хуа|аньхуа|цянь лян'],
+  ['Улун темний', 'хун пао|хунпао|жоу гуй|шуй сян|шуй сянь|фо шоу|бейдоу|бей доу|лоухань|ло хань|уішань|уі шань|те луо хань|дун фан мей|дунфан|дун дін|дундін|бай цзі гуань|шуй цзінь'],
+  ['Улун середній', 'дань цун|даньцун|дан цун|є ши|мі лан|мілан|фен хуан дань|я ши|яши'],
+  ['Улун світлий', 'гуань їнь|гуаньїнь|гуань інь|гуаньінь|те гуань|алішань|алі шань|лі шань|лішань|шань лінь|шаньлінь|женшень|жень шень|да юй лін|най сян|молочний|цзінь сюань'],
+  ['Жовтий', 'хуан я|хуанья|цзюнь шань|цзюньшань|мо гань|хуан ча|жовтий'],
+  ['Червоний', 'хун ча|хунча|дянь хун|дяньхун|хун мей|сяо чжун|лапсанг|кімун|ці мень|ці хун|цзінь цзюнь|цзінь чжень|цзинь чжень|червоний'],
+  ['Білий', 'бай му дань|бай мудань|бай хао|шоу мей|гун мей|я бао|білий'],
+  ['Шу пуер', 'шу|шу пуер|ча тоу|чатоу'],
+  ['Шен пуер', 'шен|шен пуер'],
+  ['Зелений', 'люй ча|люйча|лун цзін|лунцзін|бі ло|білочунь|мао фен|маофен|мао цзянь|гуапянь|гуа пянь|тай пін|цуй мін|зелений'],
+];
 const EFFECTS = ['Розслабляє', 'Бадьорить', 'Без ефекту'];
 const DETAILS = [
   ['origin', 'Походження', 'Наприклад: Юньнань, гори Фенікс'],
   ['harvest', 'Рік або збір', 'Наприклад: 2021 або березень 2026'],
-  ['price', 'Ціна', 'Наприклад: 260 грн / 10 г'],
+  ['price', 'Ціна'], // «260 грн за 10 г», у формі власне поле
   ['shop', 'Де куплено', 'Назва магазину'],
   ['brewing', 'Заварювання', 'Наприклад: 7 г на чайник'],
 ];
@@ -31,8 +58,11 @@ const BACKUP_FORMAT = 'teatoria-backup';
 const view = document.getElementById('view');
 const tabs = document.getElementById('tabs');
 let teas = [];
+let ownTypes = []; // [{ name, brew, field }]
+const allTypes = () => [...TYPES, ...ownTypes.map((type) => type.name)];
 const chest = { type: '', noReview: false };
-const filter = { text: '', type: '', effect: '', again: false, byRating: false };
+const NO_FILTER = { text: '', type: '', effect: '', again: false, byRating: false };
+const filter = { ...NO_FILTER };
 let objectUrls = [];
 const urlByPhoto = new Map();
 
@@ -63,10 +93,57 @@ const dropMeta = (key) => transact('meta', 'readwrite', (s) => s.delete(key));
 
 // Запаси. once: разове чаювання, чаю немає у скрині. out: закінчився.
 // left: скільки грам лишилось (null, якщо не вказано). bought: скільки було після купівлі.
-const STOCK = { once: false, out: false, left: null, bought: null, dose: null, drunk: null };
+// dose: остання порція. brewed: коли її списано.
+const STOCK = { once: false, out: false, left: null, bought: null, dose: null, drunk: null, brewed: null };
+
+function guessType(name) {
+  const words = ` ${name.toLowerCase().replace(/[^a-zа-яіїєґ]+/g, ' ')} `;
+  const hit = HINTS.find(([, hints]) => hints.split('|').some((hint) => words.includes(` ${hint} `)));
+  return hit ? hit[0] : '';
+}
+
+// Ціну зберігаємо завжди за 10 г
+const priceText = (sum, weight) => `${(Math.round(sum / weight * 1000) / 100).toLocaleString('uk-UA', { maximumFractionDigits: 2 })} грн за 10 г`;
+// «650 грн / 25 г» → 260. Без ваги перерахувати не можна, тоді null.
+function pricePer10(text) {
+  const found = text.trim().match(/^(\d[\d\s]*(?:[.,]\d+)?)\s*(?:грн|₴)\.?\s*(?:\/|за|на)\s*(\d+(?:[.,]\d+)?)\s*(?:г|гр|грам|грамів)\.?$/i);
+  if (!found) return null;
+  const [sum, weight] = found.slice(1).map((part) => Number(part.replace(/\s/g, '').replace(',', '.')));
+  return weight ? Math.round(sum / weight * 1000) / 100 : null;
+}
+
+// Записи з попередніх версій: один «Улун» замість трьох і оцінки понад 10
+function upgrade(tea) {
+  if (tea.type === 'Улун') {
+    const guess = guessType(tea.name);
+    tea.type = guess.startsWith('Улун') ? guess : 'Улун середній';
+  }
+  if (tea.rating > 10) tea.rating = 10;
+  const price = pricePer10(tea.price || '');
+  if (price != null) tea.price = priceText(price, 10);
+  else if (tea.price) {
+    // Стара ціна без ваги: на 10 г не перерахувати, тому вона йде в текст відгуку. Для пуеру це ціна млинця.
+    const whole = /пуер/.test(tea.type) && /^\d[\d\s]*грн$/.test(tea.price.trim()) ? ' за повний млинець' : '';
+    tea.review = `${tea.review.trim()}\n\nЦіна: ${tea.price.trim()}${whole}`.trim();
+    tea.price = '';
+  }
+  return tea;
+}
+
+function useTypes(types) {
+  ownTypes.forEach((type) => { delete LOOK[type.name]; });
+  ownTypes = types;
+  ownTypes.forEach((type) => { LOOK[type.name] = [type.brew, type.field]; });
+}
+async function saveTypes(types) {
+  try { await setMeta('types', types); } catch { toast('Не вдалося зберегти. Перевір вільне місце на iPhone.'); return false; }
+  useTypes(types);
+  return true;
+}
 
 async function loadTeas() {
-  teas = (await transact('teas', 'readonly', (s) => s.getAll())).map((tea) => ({ ...STOCK, ...tea }));
+  useTypes((await getMeta('types')) || []);
+  teas = (await transact('teas', 'readonly', (s) => s.getAll())).map((tea) => upgrade({ ...STOCK, ...tea }));
   teas.sort((a, b) => b.created - a.created);
 }
 
@@ -119,10 +196,10 @@ function photoUrl(buffer) {
 }
 
 const ICONS = {
-  chest: 'M4 10V7.500A2.500 2.500 0 0 1 6.500 5h11A2.500 2.500 0 0 1 20 7.500V10M4 10h16v9H4zM10 10v3h4v-3',
+  chest: 'M5 4.500h14v14H5zM5 9.200h14M5 13.800h14M11 6.900h2M11 11.500h2M11 16.200h2M7 18.500V20M17 18.500V20',
   quote: 'M5 5h14v11h-8l-4 3.500V16H5zM8.500 9h7M8.500 12h4.500',
   bag: 'M6 8h12l1 12H5zM9 8V6.500a3 3 0 0 1 6 0V8',
-  cup: 'M5 9h12v4a6 6 0 0 1-12 0zM17 10h1.500a2 2 0 0 1 0 4H17M8 3.500v2M12 3.500v2',
+  cup: 'M4.500 10h15c-.2 4.300-2.300 7.300-5.200 8.200H9.700C6.800 17.300 4.700 14.300 4.500 10zM9.700 18.200v1.800h4.600v-1.800M10 3.500c-1 1.200 1 2.200 0 3.500M14 3.500c-1 1.200 1 2.200 0 3.500',
   back: 'M15 5l-7 7 7 7',
   plus: 'M12 5v14M5 12h14',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',
@@ -133,6 +210,7 @@ const ICONS = {
   shuffle: 'M4 7h3l9 10h4M4 17h3l2.500-2.800M13.500 9.800L16 7h4M17.500 4.500L20 7l-2.500 2.500M17.500 14.500L20 17l-2.500 2.500',
   clock: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2',
   check: 'M5 12.500l4.500 4.500L19 7.500',
+  close: 'M6 6l12 12M18 6L6 18',
   leaf: 'M5 19C4 10 9 4 20 4c0 11-6 16-15 15zM5 19l8-8',
 };
 
@@ -154,56 +232,71 @@ function seeded(text) {
   };
 }
 
-// Чашка згори: малюнок для чаю без фото
-function cupArt(type, seed) {
-  const [brew, field] = LOOK[type] || LOOK[''];
-  const next = seeded(seed);
-  const x = 100 + (next() - 0.5) * 22;
-  const y = 102 + (next() - 0.5) * 18;
-  const leaves = Array.from({ length: 2 + Math.floor(next() * 2) }, () => {
-    const angle = next() * 6.28;
-    const r = 8 + next() * 24;
-    return `<path d="M-15 0Q0-10 15 0Q0 9-15 0z" transform="translate(${(x + r * Math.cos(angle)).toFixed(1)} ${(y + r * Math.sin(angle)).toFixed(1)}) rotate(${Math.floor(next() * 360)})" fill="${field}"/>`;
-  }).join('');
-  return svg(`<path fill="${field}" d="M0 0h200v200H0z"/>
-    <path d="M0 0h200L0 150z" fill="#fff" opacity=".07"/>
-    <ellipse cx="${x + 11}" cy="${y + 14}" rx="83" ry="82" opacity=".28"/>
-    <circle cx="${x}" cy="${y}" r="81" fill="#e6e9e3"/>
-    <circle cx="${x + 1}" cy="${y + 2}" r="70" fill="#cdd3cb"/>
-    <circle cx="${x}" cy="${y}" r="62" fill="#fdfefb"/>
-    <circle cx="${x}" cy="${y}" r="55" fill="#d8ddd5"/>
-    <circle cx="${x + 1}" cy="${y + 1}" r="51" fill="${brew}"/>
-    <path d="M${x - 50} ${y}a51 51 0 0 1 101 0a54 48 0 0 0-101 0z" opacity=".2"/>
-    ${leaves}
-    <path d="M${x + 12} ${y + 41}a43 43 0 0 0 30-32" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>`,
-  '0 0 200 200', { preserveAspectRatio: 'xMidYMid slice' });
+// Краєвид і посуд для кожного типу. Свій тип людини бере 'svii' і фарбується в обраний колір.
+const SCENES = {
+  'Зелений': 'zelenyi', 'Жовтий': 'zhovtyi', 'Білий': 'bilyi', 'Улун світлий': 'ulun-svitlyi', 'Улун середній': 'ulun-serednii',
+  'Улун темний': 'ulun-temnyi', 'Червоний': 'chervonyi', 'Шен пуер': 'shen', 'Шу пуер': 'shu', 'Хей ча': 'heicha', 'Габа': 'haba', 'Ароматизований': 'aromat',
+};
+// Колір неба, щоб смуга зі статусом iPhone продовжувала краєвид
+const SKY = {
+  skrynia: '#abc2bc', zelenyi: '#b6d4df', zhovtyi: '#ddd6be', bilyi: '#ccd5da', 'ulun-svitlyi': '#97cbd4', 'ulun-serednii': '#ccdcd9', 'ulun-temnyi': '#b3b4b7',
+  chervonyi: '#d7af90', shen: '#b5bdb0', shu: '#73706d', heicha: '#849995', haba: '#9c8aa7', aromat: '#d5cfdb', svii: '#cbcbcb',
+};
+
+const sceneImage = (slug) => el('img', { src: `g-${slug}.webp`, alt: '', decoding: 'async', draggable: false });
+
+// Краєвид типу. seed: у різних чаїв одного типу різний фрагмент. living: повільний туман.
+function sceneArt(type, seed, living) {
+  const image = sceneImage(SCENES[type] || 'svii');
+  if (seed) {
+    const next = seeded(seed);
+    const zoom = 1.05 + next() * 0.75;
+    image.style.objectPosition = `50% ${Math.round(14 + next() * 30)}%`;
+    const flip = next() > 0.5;
+    // Дзеркальний знімок має закривати всю рамку, тому точка збільшення ближча до середини
+    const side = flip ? (1 + next() * (zoom - 1)) / (1 + zoom) : next();
+    image.style.transformOrigin = `${(side * 100).toFixed(1)}% ${Math.round(25 + next() * 30)}%`;
+    image.style.transform = `scale(${(flip ? -zoom : zoom).toFixed(2)}, ${zoom.toFixed(2)})`;
+  }
+  return el('span', { className: `scene${SCENES[type] ? '' : ' own'}${living ? ' living' : ''}` }, image,
+    living && el('i', { className: 'mist' }), living && el('i', { className: 'mist far' }));
 }
 
-// Склянка в шафі: що більше чаїв цього виду, то вищий рівень
-function glassArt(type, level) {
-  const top = 88 - level * 62;
-  const side = (y) => 14 + 6 * (y - 12) / 78;
-  const l = side(top);
-  const brew = LOOK[type][0];
-  return svg(`${level ? `<path d="M${l} ${top}L20 88Q20.500 93 26 93H54Q59.500 93 60 88L${80 - l} ${top}z" fill="${brew}"/>
-    <path d="M${72 - l} ${top}L53 93H54Q59.500 93 60 88L${80 - l} ${top}z" opacity=".18"/>
-    <ellipse cx="40" cy="${top}" rx="${40 - l}" ry="4.500" fill="${brew}"/><ellipse cx="40" cy="${top}" rx="${40 - l}" ry="4.500" fill="#fff" opacity=".28"/>` : ''}
-    <path d="M14 12L20 91Q20.500 98 27 98H53Q59.500 98 60 91L66 12" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".75" stroke-width="2"/>
-    <ellipse cx="40" cy="12" rx="26" ry="5" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2"/>
-    <path d="M22 24L26 84" stroke="#fff" stroke-width="3.500" stroke-linecap="round" opacity=".5"/>`, '6 4 68 95');
+const vesselArt = (type) => el('img', { className: 'vessel', src: `p-${SCENES[type] || 'svii'}.webp`, alt: '', draggable: false });
+
+// Головний краєвид плавно змінюється на краєвид обраного типу
+function changeScene(box, type) {
+  if (box.dataset.type === type) return;
+  const first = box.dataset.type === undefined;
+  box.dataset.type = type;
+  const next = type ? sceneArt(type, '', true) : el('span', { className: 'scene living' }, sceneImage('skrynia'), el('i', { className: 'mist' }), el('i', { className: 'mist far' }));
+  next.style.setProperty('--brew', (LOOK[type] || LOOK[''])[0]);
+  const old = [...box.children];
+  box.append(next);
+  paintSky(type ? SCENES[type] || 'svii' : 'skrynia');
+  if (first || calm.matches) { old.forEach((node) => node.remove()); return; }
+  next.classList.add('arrive');
+  setTimeout(() => old.forEach((node) => node.remove()), 1300);
 }
 
-const potArt = () => svg(`<path d="M57 52c18-12 22 24-2 27" fill="none" stroke="#c9704a" stroke-width="6"/>
-  <path d="M22 72C10 70 12 54 5 49l7-3c8 5 7 14 15 15z" fill="#b25f3b"/>
-  <path d="M17 67c0-16 11-24 23-24s23 8 23 24c0 18-9 31-23 31S17 85 17 67z" fill="#c9704a"/>
-  <path d="M48 45c9 3 15 11 15 22 0 18-9 31-23 31 12-8 16-34 8-53z" fill="#9c4f30"/>
-  <path d="M25 45c3-8 27-8 30 0-8 4-22 4-30 0z" fill="#dd8a62"/><circle cx="40" cy="35" r="4.500" fill="#dd8a62"/>
-  <path d="M25 60c1-5 4-8 8-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>`, '2 4 72 95');
+function paintSky(slug) {
+  document.querySelector('meta[name=theme-color]').content = SKY[slug] || (matchMedia('(prefers-color-scheme: dark)').matches ? '#111615' : '#f3f4f1');
+}
+
+// Екран чаю і таймер живуть у кольорах свого краєвиду
+function setMood(tea) {
+  const slug = tea ? SCENES[tea.type] || 'svii' : '';
+  if (slug) {
+    look(document.body, tea.type);
+  } else delete document.body.dataset.mood;
+  paintSky(slug);
+}
 
 function look(node, type) {
   const [brew, field] = LOOK[type] || LOOK[''];
   node.style.setProperty('--brew', brew);
   node.style.setProperty('--field', field);
+  node.dataset.mood = SCENES[type] || 'svii';
   return node;
 }
 
@@ -226,6 +319,8 @@ function toast(text, action, onAction) {
   toastTimer = setTimeout(() => node.classList.remove('on', 'act'), action ? 6000 : 3200);
 }
 
+const hideToast = () => { clearTimeout(toastTimer); document.getElementById('toast').classList.remove('on', 'act'); };
+
 function ask(text, action, danger) {
   const dialog = document.getElementById('ask');
   document.getElementById('ask-text').textContent = text;
@@ -247,7 +342,7 @@ function plural(n, one, few, many) {
 const countTeas = (n) => plural(n, 'чай', 'чаї', 'чаїв');
 const countReviews = (n) => plural(n, 'відгук', 'відгуки', 'відгуків');
 
-const grams = (value) => `${value.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} г`;
+const grams = (value) => `${value.toLocaleString('uk-UA', { maximumFractionDigits: 1 })}\u00a0г`;
 
 // Порожнє поле дає null, незрозумілий текст дає NaN
 function parseGrams(text) {
@@ -274,7 +369,7 @@ function back(steps, fallback) {
   else switchTo(fallback);
 }
 function openTeas(change) {
-  Object.assign(filter, { text: '', type: '', effect: '', again: false, byRating: false }, change);
+  Object.assign(filter, NO_FILTER, change);
   scrolls['#/teas'] = 0;
   switchTo('#/teas');
 }
@@ -317,12 +412,17 @@ function openPopup(className, ...content) {
   popup.className = className;
   popup.replaceChildren(...content.filter((node) => node != null && node !== false));
   if (!popup.open) popup.showModal();
+  popup.scrollTop = 0;
+  popup.focus(); // щоб жодна кнопка не виглядала обраною, а клавіатура не відкривалася сама
 }
+// Хрестик угорі, бо низ вікна може закрити клавіатура
+const popupHead = (title) => el('div', { className: 'popup-head' }, el('h2', {}, title),
+  el('button', { className: 'close', 'aria-label': 'Закрити', onclick: closePopup }, icon('close')));
 popup.addEventListener('click', (e) => { if (e.target === popup) closePopup(); });
 
 const picture = (tea) => el('span', { className: 'media' }, tea.photos[0]
   ? el('img', { src: photoUrl(tea.photos[0]), alt: '', loading: 'lazy', decoding: 'async' })
-  : cupArt(tea.type, tea.id));
+  : sceneArt(tea.type, tea.id));
 
 function suggest(title, list) {
   if (!list.length) {
@@ -341,7 +441,7 @@ function suggest(title, list) {
         el('p', {}, lastDrunk(tea)))), tea.type),
     note,
     el('div', { className: 'pick-buttons' },
-      el('button', { className: 'primary', onclick: () => askDose(tea, true) }, 'Заварити'),
+      el('button', { className: 'primary', onclick: () => brew(tea) }, brewLabel(tea)),
       el('button', { className: 'secondary', onclick: () => runOut(tea) }, 'Закінчився'),
       list.length > 1 && el('button', { className: 'link', onclick: () => { index = (index + 1) % list.length; note = ''; paint(); } }, 'Інший чай'),
       el('button', { className: 'link', onclick: () => { closePopup(); go(`#/tea/${tea.id}`); } }, 'Про чай'),
@@ -389,71 +489,106 @@ function readGrams(input) {
   return value;
 }
 
-// Скільки заварюємо: віднімає від запасу
-function askDose(tea, withTimer) {
-  const { input, node } = gramsField('Скільки грам завариш?', tea.dose, 'Наприклад: 7');
-  const finish = async (dose) => {
+// Порція, яку пропонуємо: остання для цього чаю, інакше остання взагалі, але не більша за залишок
+function portion(tea) {
+  let dose = tea.dose;
+  if (!dose) {
+    const last = teas.filter((other) => other.dose && other.brewed).sort((a, b) => b.brewed - a.brewed)[0];
+    dose = last ? last.dose : null;
+  }
+  return dose && tea.left ? Math.min(dose, tea.left) : dose;
+}
+const brewLabel = (tea) => (portion(tea) ? `Заварити ${grams(portion(tea))}` : 'Заварити');
+
+// Один дотик, якщо порція відома
+function brew(tea, withTimer = true) {
+  const dose = portion(tea);
+  if (dose) pour(tea, dose, withTimer); else askDose(tea);
+}
+
+// Списує порцію і відкриває таймер. Повтор протягом двох годин спершу перепитує.
+async function pour(tea, dose, withTimer, sure) {
+  if (!sure && tea.brewed && Date.now() - tea.brewed < 7200000) {
+    const at = new Date(tea.brewed).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+    openPopup('', popupHead(tea.name),
+      el('p', {}, `Ти вже записав це чаювання о ${at}. Списати чай ще раз?`),
+      el('div', { className: 'stack' },
+        withTimer && el('button', { className: 'primary', onclick: () => { closePopup(); go(`#/timer/${tea.id}`); } }, 'Ні, лише таймер'),
+        el('button', { className: withTimer ? 'secondary' : 'primary', onclick: () => pour(tea, dose, withTimer, true) }, dose ? `Списати ще ${grams(dose)}` : 'Записати ще раз'),
+        !withTimer && el('button', { className: 'link', onclick: closePopup }, 'Ні')));
+    return;
+  }
+  const before = stockOf(tea);
+  tea.drunk = tea.brewed = Date.now();
+  if (dose) {
+    // Останній неповний залишок не стає звичною порцією
+    if (!tea.dose || dose !== before.left) tea.dose = dose;
+    if (tea.left != null) setLeft(tea, tea.left - dose);
+  }
+  if (!(await saveTea(tea))) { Object.assign(tea, before); return; }
+  closePopup();
+  if (withTimer) go(`#/timer/${tea.id}`); else refresh();
+  const result = tea.out ? 'Це був останній запас, чай закінчився'
+    : dose && tea.left != null ? `Списано ${grams(dose)}, лишилось ${grams(tea.left)}` : 'Записано';
+  toast(result, 'Скасувати', async () => {
+    Object.assign(tea, before);
+    await saveTea(tea);
+    refresh();
+  });
+}
+
+function askDose(tea) {
+  const { input, node } = gramsField('Інша кількість', null, 'Наприклад: 7,5');
+  const typed = (withTimer) => {
+    const dose = readGrams(input);
     if (dose === undefined) return;
+    if (!dose) { toast('Впиши, скільки грам, або обери «Не зважував»'); return; }
+    pour(tea, dose, withTimer);
+  };
+  const usual = [...new Set([4, 5, 6, 7, 8, ...(tea.dose ? [tea.dose] : [])])].sort((a, b) => a - b);
+  openPopup('', popupHead(tea.name),
+    el('p', { className: 'muted' }, tea.left != null ? `У скрині ${grams(tea.left)}. Торкнись порції, і відкриється таймер.` : 'Торкнись порції, і відкриється таймер.'),
+    el('div', { className: 'chips doses' }, ...usual.map((n) => el('button', { className: 'chip', onclick: () => pour(tea, n, true) }, grams(n)))),
+    node,
+    el('div', { className: 'stack' },
+      el('button', { className: 'primary', onclick: () => typed(true) }, 'Заварити'),
+      el('button', { className: 'link', onclick: () => typed(false) }, 'Записати без таймера'),
+      el('button', { className: 'link', onclick: () => pour(tea, null, true) }, 'Не зважував')));
+}
+
+function askRefill(tea) {
+  const { input, node } = gramsField('Інша кількість', null, 'Наприклад: 30');
+  const refill = async (bought) => {
     const before = stockOf(tea);
-    tea.drunk = Date.now();
-    if (dose) {
-      tea.dose = dose;
-      if (tea.left != null) setLeft(tea, tea.left - dose);
-    }
+    const rest = tea.out || tea.once ? 0 : tea.left;
+    tea.once = false;
+    tea.out = false;
+    tea.left = bought ? Math.round(((rest || 0) + bought) * 10) / 10 : rest || null;
+    tea.bought = tea.left;
     if (!(await saveTea(tea))) { Object.assign(tea, before); return; }
+    Object.assign(chest, { type: '', noReview: false });
     closePopup();
-    if (withTimer) go(`#/timer/${tea.id}`); else refresh();
-    const result = tea.out ? 'Це був останній запас, чай закінчився' : dose && tea.left != null ? `Лишилось ${grams(tea.left)}` : 'Записано';
-    toast(result, 'Скасувати', async () => {
+    refresh();
+    toast(tea.left ? `У скрині ${grams(tea.left)}` : 'Чай знову у скрині', 'Скасувати', async () => {
       Object.assign(tea, before);
       await saveTea(tea);
       refresh();
     });
   };
-  openPopup('', el('h2', {}, tea.name),
-    el('p', { className: 'muted' }, tea.left != null ? `У скрині ${grams(tea.left)}` : 'Запас не вказано, тому залишок поки не рахується.'),
-    node,
-    el('div', { className: 'chips doses' }, ...[4, 5, 6, 7, 8].map((n) =>
-      el('button', { className: 'chip', onclick: () => { input.value = String(n); } }, `${n} г`))),
-    el('div', { className: 'stack' },
-      el('button', { className: 'primary', onclick: () => {
-        const dose = readGrams(input);
-        if (dose === undefined) return;
-        if (!dose) { toast('Впиши, скільки грам, або обери «Не зважував»'); return; }
-        finish(dose);
-      } }, withTimer ? 'Заварити' : 'Записати'),
-      el('button', { className: 'link', onclick: () => finish(null) }, 'Не зважував'),
-      el('button', { className: 'link', onclick: closePopup }, 'Скасувати')));
-}
-
-function askRefill(tea) {
-  const { input, node } = gramsField('Скільки грам купив?', null, 'Наприклад: 50');
-  openPopup('', el('h2', {}, tea.name),
+  openPopup('', popupHead(tea.name),
     el('p', { className: 'muted' }, tea.once ? 'Чай з\'явиться у скрині, а відгук залишиться.'
-      : tea.out ? 'Зараз закінчився.'
+      : tea.out ? 'Зараз закінчився. Скільки купив?'
         : tea.left != null ? `У скрині ще ${grams(tea.left)}, нова покупка додасться.`
           : 'Старий залишок не вказано, тож рахуватиму лише нову покупку.'),
+    el('div', { className: 'chips doses' }, ...[25, 50, 100].map((n) => el('button', { className: 'chip', onclick: () => refill(n) }, grams(n)))),
     node,
     el('div', { className: 'stack' },
-      el('button', { className: 'primary', onclick: async () => {
+      el('button', { className: 'primary', onclick: () => {
         const bought = readGrams(input);
-        if (bought === undefined) return;
-        const before = stockOf(tea);
-        const rest = tea.out || tea.once ? 0 : tea.left;
-        tea.once = false;
-        tea.out = false;
-        tea.left = bought ? Math.round(((rest || 0) + bought) * 10) / 10 : rest || null;
-        tea.bought = tea.left;
-        if (!(await saveTea(tea))) { Object.assign(tea, before); return; }
-        Object.assign(chest, { type: '', noReview: false });
-        closePopup();
-        refresh();
-        toast(tea.left ? `У скрині ${grams(tea.left)}` : 'Чай знову у скрині');
-      } }, 'Поповнити'),
-      el('button', { className: 'link', onclick: closePopup }, 'Скасувати')));
+        if (bought !== undefined) refill(bought);
+      } }, 'Поповнити')));
 }
 
-// Швидке уточнення просто зі списку скрині
 function askLeft(tea) {
   const { input, node } = gramsField('Скільки грам лишилось?', tea.left || null, 'Наприклад: 35');
   const apply = async (change) => {
@@ -463,25 +598,24 @@ function askLeft(tea) {
     closePopup();
     refresh();
   };
-  openPopup('', el('h2', {}, tea.name), node,
+  openPopup('', popupHead(tea.name), node,
     el('div', { className: 'stack' },
       el('button', { className: 'primary', onclick: () => {
         const value = readGrams(input);
         if (value !== undefined) apply(() => setLeft(tea, value));
       } }, 'Зберегти'),
       el('button', { className: 'secondary', onclick: () => apply(() => finishTea(tea)) }, 'Закінчився'),
-      reviewed(tea) && el('button', { className: 'link', onclick: () => apply(() => Object.assign(tea, { once: true, out: false, left: null, bought: null })) }, 'Це було разове чаювання'),
-      el('button', { className: 'link', onclick: closePopup }, 'Скасувати')));
+      reviewed(tea) && el('button', { className: 'link', onclick: () => apply(() => Object.assign(tea, { once: true, out: false, left: null, bought: null })) }, 'Це було разове чаювання')));
+  input.focus();
 }
 
 function addMenu() {
   const option = (name, title, text, onclick) => el('button', { className: 'option', onclick }, icon(name), el('span', {}, el('b', {}, title), text));
-  openPopup('', el('h2', {}, 'Що додати?'),
+  openPopup('', popupHead('Що додати?'),
     el('div', { className: 'options' },
       option('bag', 'Новий чай', 'Купив уперше, кладу у скриню', () => { closePopup(); go('#/new'); }),
       option('again', 'Поповнив запаси', 'Докупив чай, який уже записаний', chooseRefill),
-      option('cup', 'Разове чаювання', 'Лише відгук, у скриню не потрапить', () => { closePopup(); go('#/once'); })),
-    el('button', { className: 'link wide', style: 'text-align: center', onclick: closePopup }, 'Закрити'));
+      option('cup', 'Разове чаювання', 'Лише відгук, у скриню не потрапить', () => { closePopup(); go('#/once'); })));
 }
 
 function chooseRefill() {
@@ -495,9 +629,9 @@ function chooseRefill() {
       : [el('p', { className: 'muted' }, 'Такого чаю немає.')]));
   };
   paint('');
-  openPopup('tall', el('h2', {}, 'Що докупив?'),
+  openPopup('tall', popupHead('Що докупив?'),
     el('label', { className: 'search' }, icon('search'), el('input', { type: 'search', placeholder: 'Назва', 'aria-label': 'Пошук', autocomplete: 'off', oninput: (e) => paint(e.target.value) })),
-    list, el('button', { className: 'link', onclick: closePopup }, 'Закрити'));
+    list);
 }
 
 const stockText = (tea) => (tea.once ? 'Разове чаювання' : tea.out ? 'Закінчився' : tea.left != null ? `Лишилось ${grams(tea.left)}` : 'Грами не вказано');
@@ -561,7 +695,8 @@ const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).p
 
 async function timerScreen(tea) {
   await prepareTimer(tea);
-  const glass = el('div', { className: 'brew-glass' });
+  const ring = svg('<circle cx="60" cy="60" r="58"/><circle class="done" cx="60" cy="60" r="58" pathLength="1"/>', '0 0 120 120');
+  const glass = el('div', { className: 'brew-glass' }, el('div', { className: 'moon' }, ring, el('i', { className: 'steam' }), el('i', { className: 'steam' }), el('i', { className: 'steam' }), vesselArt(tea.type)));
   const time = el('p', { className: 'num brew-time', role: 'timer' });
   const pour = el('p', { className: 'brew-pour' });
   const change = (delta) => {
@@ -580,28 +715,55 @@ async function timerScreen(tea) {
     paint();
   } }, 'Почати з першого проливу');
 
+  // Чай ще без оцінки: після першого проливу пропонуємо поставити її тут
+  const verdict = tea.rating == null && el('div', { className: 'brew-rate' }, el('p', {}, 'Як тобі чай?'),
+    rateRow(tea, () => toast(tea.rating == null ? 'Оцінку прибрано' : `Оцінка ${tea.rating} збережена`)));
+
   const paint = () => {
     const left = timer.end ? Math.max(0, timer.end - Date.now()) : 0;
     const done = timer.end ? 1 - left / (timer.seconds * 1000) : 0;
-    glass.replaceChildren(glassArt(tea.type, done));
+    ring.style.setProperty('--done', done);
+    glass.classList.toggle('on', Boolean(timer.end));
     time.textContent = clock(timer.end ? Math.ceil(left / 1000) : timer.seconds);
     pour.textContent = `Пролив ${timer.pour}`;
     main.textContent = timer.end ? 'Зупинити' : 'Почати';
     less.style.visibility = more.style.visibility = timer.end ? 'hidden' : 'visible';
+    if (verdict) verdict.hidden = timer.pour < 2;
     again.style.visibility = !timer.end && timer.pour > 1 ? 'visible' : 'hidden';
   };
   paint();
   timer.repaint = paint; // таймер, запущений раніше, малює вже на цьому екрані
 
-  show(look(el('section', { className: 'brew' },
+  show(look(el('section', { className: 'brew' }, sceneArt(tea.type, '', true),
     el('div', { className: 'brew-head' },
       el('button', { className: 'round', 'aria-label': 'Назад', onclick: () => back(1, `#/tea/${tea.id}`) }, icon('back')),
       el('h2', {}, tea.name)),
     glass, pour,
     el('div', { className: 'brew-row' }, less, time, more),
-    main, again,
+    main, again, verdict,
     tea.brewing && el('p', { className: 'brew-note' }, `Твоя нотатка: ${tea.brewing}`),
     el('p', { className: 'brew-note' }, 'Час орієнтовний. Не закривай екран, інакше сигналу не буде.')), tea.type));
+}
+
+/* ---------- Оцінка одним дотиком ---------- */
+
+// Ряд 1–10. Повторний дотик до тієї самої оцінки прибирає її.
+function rateRow(tea, onchange) {
+  const rate = async (value) => {
+    const before = tea.rating;
+    tea.rating = before === value ? null : value;
+    if (!(await saveTea(tea))) tea.rating = before;
+    paint();
+    onchange();
+  };
+  const buttons = Array.from({ length: 10 }, (_, i) =>
+    el('button', { type: 'button', 'aria-label': `Оцінка ${i + 1} з 10`, onclick: () => rate(i + 1) }, el('i', {}, String(i + 1))));
+  const paint = () => buttons.forEach((button, i) => {
+    button.className = i < tea.rating ? 'full' : '';
+    button.setAttribute('aria-pressed', tea.rating === i + 1);
+  });
+  paint();
+  return el('div', { className: 'rate', role: 'group', 'aria-label': 'Оцінка' }, ...buttons);
 }
 
 /* ---------- Екрани ---------- */
@@ -634,9 +796,9 @@ function chestRow(tea) {
       el('span', {}, tea.type || 'Вид не вказано'),
       !tea.out && tea.left != null && bar)),
     el('span', { className: 'row-side' },
-      tea.out ? el('button', { className: 'link', onclick: () => askRefill(tea) }, 'Поповнити')
-        : tea.left != null ? el('button', { className: 'amount', 'aria-label': `Лишилось ${grams(tea.left)}, змінити`, onclick: () => askLeft(tea) }, grams(tea.left))
-          : el('button', { className: 'link', onclick: () => askLeft(tea) }, 'Вказати грами'),
+      ...(tea.out ? [el('button', { className: 'link', onclick: () => askRefill(tea) }, 'Поповнити')]
+        : [tea.left != null && el('button', { className: 'amount', 'aria-label': `Лишилось ${grams(tea.left)}, змінити`, onclick: () => askLeft(tea) }, grams(tea.left)),
+          el('button', { className: 'brew-now', 'aria-label': brewLabel(tea), onclick: () => brew(tea) }, icon('cup'), portion(tea) ? grams(portion(tea)) : 'Заварити')]),
       !reviewed(tea) && el('button', { className: 'remind', onclick: () => go(`#/edit/${tea.id}/review`) }, 'Додай відгук'))), tea.type);
 }
 
@@ -644,7 +806,9 @@ function chestScreen() {
   const mine = teas.filter(inChest);
   const stocked = mine.filter(available);
   const count = (type) => stocked.filter((tea) => tea.type === type).length;
-  const most = Math.max(1, ...TYPES.map(count));
+  // У шафі лише ті види, які є у скрині
+  const kinds = mine.length ? allTypes().filter((type) => mine.some((tea) => tea.type === type)) : TYPES.slice(0, 7);
+  const unweighed = stocked.filter((tea) => tea.left == null).length;
   const weighed = stocked.filter((tea) => tea.left != null);
   const total = weighed.reduce((sum, tea) => sum + tea.left, 0);
   const list = el('section', { className: 'block' });
@@ -654,39 +818,39 @@ function chestScreen() {
     chest.type = chest.type === type ? '' : type;
     chest.noReview = false;
     paint();
-    list.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
+    list.classList.remove('enter');
+    void list.offsetWidth; // запускає появу списку знову
+    list.classList.add('enter');
   };
   const paint = () => {
     glasses.forEach(({ node, type }) => node.setAttribute('aria-pressed', chest.type === type));
+    changeScene(scene, chest.type);
+    cabinet.dataset.mood = chest.type ? SCENES[chest.type] || 'svii' : 'skrynia';
     const found = mine.filter((tea) => (!chest.type || tea.type === chest.type) && (!chest.noReview || !reviewed(tea)));
     const now = found.filter((tea) => !tea.out);
     const gone = found.filter((tea) => tea.out);
     const narrowed = chest.type || chest.noReview;
     list.replaceChildren(
       el('div', { className: 'block-head' }, el('h2', {}, chest.noReview ? 'Без відгуку' : chest.type || 'Асортимент'),
-        narrowed ? el('button', { className: 'link', onclick: () => { chest.type = ''; chest.noReview = false; paint(); } }, 'Показати всі') : ''),
+        narrowed ? el('button', { className: 'link', onclick: () => { chest.type = ''; chest.noReview = false; paint(); } }, 'Показати всі')
+          : unweighed ? el('button', { className: 'link', onclick: () => go('#/grams') }, `Вписати грами: ${unweighed}`) : ''),
       now.length ? el('ul', { className: 'rows' }, ...now.map(chestRow)) : el('p', { className: 'muted' }, 'Зараз у скрині такого чаю немає.'),
       ...(gone.length ? [el('h2', { className: 'gone-head' }, 'Закінчилися'), el('ul', { className: 'rows' }, ...gone.map(chestRow))] : []));
   };
-  const shelf = (types, last) => [
-    el('div', { className: 'shelf' },
-      ...types.map((type) => {
-        const node = el('button', { 'aria-label': `${type}: ${countTeas(count(type))}`, onclick: () => choose(type) }, glassArt(type, count(type) / most));
-        glasses.push({ node, type });
-        return node;
-      }),
-      last && el('button', { 'aria-label': 'Усі чаї', onclick: () => choose('') }, potArt())),
-    el('div', { className: 'plank', 'aria-hidden': 'true' },
-      ...types.map((type) => el('span', {}, el('b', {}, String(count(type))), type)),
-      last && el('span', {}, el('b', {}, String(stocked.length)), 'Усі')),
-  ];
-  const cabinet = el('section', { className: 'cabinet' },
+  const vessel = (type, name, n) => {
+    const node = el('button', { 'aria-label': type ? `${type}: ${countTeas(n)}` : 'Усі чаї', onclick: () => choose(type) },
+      vesselArt(type), el('b', {}, String(n)), el('span', {}, name));
+    glasses.push({ node, type });
+    return node;
+  };
+  const scene = el('div', { className: 'cabinet-scene' });
+  const cabinet = el('section', { className: 'cabinet' }, scene,
     el('div', { className: 'cabinet-head' },
       el('div', {}, el('h1', {}, mine.length ? countTeas(stocked.length) : 'Teatoria'),
         el('p', {}, !mine.length ? 'Чайна скриня поки порожня'
           : weighed.length ? `у чайній скрині, ${weighed.length < stocked.length ? 'щонайменше' : 'разом'} ${grams(total)}` : 'у твоїй чайній скрині')),
       el('button', { className: 'round', 'aria-label': 'Копія записів', onclick: () => go('#/backup') }, icon('copy'))),
-    ...shelf(TYPES.slice(0, 4)), ...shelf(TYPES.slice(4), true));
+    el('div', { className: 'shelf' }, vessel('', 'Усі', stocked.length), ...kinds.map((type) => vessel(type, type.replace('Ароматизований', 'Аромати\u00adзований'), count(type)))));
 
   if (!mine.length) {
     return show(cabinet, el('div', { className: 'nothing' },
@@ -713,6 +877,55 @@ function chestScreen() {
   paint();
 }
 
+// Усі чаї без грамів одним списком. Кожне число зберігається одразу.
+function gramsScreen() {
+  const list = teas.filter((tea) => available(tea) && tea.left == null);
+  const inputs = [];
+  const status = el('p', { className: 'muted', role: 'status' });
+  const paint = () => {
+    const rest = list.filter((tea) => tea.left == null && !tea.out).length;
+    status.textContent = rest ? `Ще без грамів: ${rest}. Зважувати все одразу не обов'язково.` : 'Усе вписано.';
+  };
+  const store = async (tea, change) => {
+    const before = stockOf(tea);
+    change();
+    const saved = await saveTea(tea);
+    if (!saved) Object.assign(tea, before);
+    paint();
+    return saved;
+  };
+  // Рядки створює show: адреси фото дійсні лише після нього
+  const rows = () => el('ul', { className: 'rows' }, ...list.map((tea, i) => {
+    const { input } = gramsField('', null, 'грам');
+    inputs.push(input);
+    input.setAttribute('aria-label', `${tea.name}: скільки грам`);
+    const gone = el('button', { className: 'chip gone-chip', onclick: async () => {
+      await store(tea, () => { if (tea.out) Object.assign(tea, { out: false, left: null }); else finishTea(tea); });
+      input.value = '';
+      gone.setAttribute('aria-pressed', tea.out);
+    } }, 'Закінчився');
+    gone.setAttribute('aria-pressed', false);
+    input.addEventListener('change', async () => {
+      const value = readGrams(input);
+      if (value === undefined) return;
+      await store(tea, () => { setLeft(tea, value); if (value == null) tea.out = false; });
+      gone.setAttribute('aria-pressed', tea.out);
+    });
+    const next = el('button', { className: 'chip next',
+      onpointerdown: (e) => e.preventDefault(), // клавіатура лишається відкритою
+      onclick: () => { if (inputs[i + 1]) inputs[i + 1].focus(); else input.blur(); } }, i < list.length - 1 ? 'Далі' : 'Готово');
+    return look(el('li', { className: 'row weigh' }, picture(tea),
+      el('div', { className: 'row-main' }, el('b', {}, tea.name), el('div', { className: 'weigh-line' }, input, gone, next))), tea.type);
+  }));
+  paint();
+  show(el('div', { className: 'form-bar' }, el('span'),
+    el('button', { className: 'save', onclick: () => {
+      if (inputs.includes(document.activeElement)) document.activeElement.blur();
+      back(1, '#/');
+    } }, 'Готово')),
+  el('h1', { style: 'margin-top: 10px' }, 'Скільки лишилось'), status, rows);
+}
+
 function listScreen() {
   const own = teas.filter(reviewed);
   const rated = own.filter((tea) => tea.rating != null);
@@ -725,34 +938,44 @@ function listScreen() {
     const found = findTeas();
     count.textContent = found.length === own.length ? (rated.length ? `середня ${average.toLocaleString('uk-UA', { maximumFractionDigits: 1 })}` : '') : `${found.length} з ${own.length}`;
     sortLabel.textContent = filter.byRating ? 'За оцінкою' : 'Спочатку нові';
-    chips.forEach(({ node, on }) => node.setAttribute('aria-pressed', on()));
+    // Не показуємо фільтри, які дали б порожній список
+    chips.forEach(({ node, on, change }) => {
+      node.setAttribute('aria-pressed', on());
+      node.hidden = !on() && !findTeas({ ...filter, ...change }).length;
+    });
     results.replaceChildren(found.length
       ? el('div', { className: 'grid' }, ...found.map(teaCard))
       : el('div', { className: 'nothing' },
         el('p', { className: 'muted' }, own.length ? 'Таких чаїв не знайшлося.' : 'Тут з\'являться твої відгуки.'),
         own.length ? el('button', { className: 'link', onclick: () => openTeas({}) }, 'Показати всі') : ''));
   };
-  const chip = (on, toggle, ...content) => {
-    const node = el('button', { className: 'chip', onclick: () => { toggle(); update(); } }, ...content);
-    chips.push({ node, on });
+  const pick = (key, value, ...content) => {
+    const on = () => filter[key] === value;
+    const node = el('button', { className: 'chip', onclick: () => { filter[key] = on() ? NO_FILTER[key] : value; update(); } }, ...content);
+    chips.push({ node, on, change: { [key]: value } });
     return node;
   };
-  const pick = (key, value, ...content) =>
-    chip(() => filter[key] === value, () => { filter[key] = filter[key] === value ? '' : value; }, ...content);
-  const used = (key, value) => filter[key] === value || own.some((tea) => tea[key] === value);
+  // Пошук іде серед усіх чаїв: фільтри скидаються, коли починаєш шукати або коли вони все сховали
+  const search = (text) => {
+    const clear = () => Object.assign(filter, { type: '', effect: '', again: false });
+    if (!filter.text.trim() && text.trim()) clear();
+    filter.text = text;
+    if (text.trim() && !findTeas().length) clear();
+    update();
+  };
 
   show(
     el('div', { className: 'page-head' }, el('h1', {}, own.length ? countReviews(own.length) : 'Відгуки'), count),
     el('label', { className: 'search' }, icon('search'),
       el('input', { type: 'search', value: filter.text, placeholder: 'Назва або слово з відгуку',
         'aria-label': 'Пошук', autocomplete: 'off', enterKeyHint: 'search',
-        oninput: (e) => { filter.text = e.target.value; update(); },
+        oninput: (e) => search(e.target.value),
         onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })),
     el('div', { className: 'filters' },
-      chip(() => filter.again, () => { filter.again = !filter.again; }, 'Спробувати ще'),
-      ...TYPES.filter((type) => used('type', type)).map((type) =>
+      pick('again', true, 'Спробувати ще'),
+      ...allTypes().map((type) =>
         look(pick('type', type, el('span', { className: 'drop' }), type), type)),
-      ...EFFECTS.filter((name) => used('effect', name)).map((name) => pick('effect', name, name))),
+      ...EFFECTS.map((name) => pick('effect', name, name))),
     el('div', { className: 'order' },
       el('button', { className: 'sort', onclick: () => { filter.byRating = !filter.byRating; update(); } }, icon('sort'), sortLabel)),
     results);
@@ -764,15 +987,15 @@ function listScreen() {
 // Різні апострофи й великі літери не заважають пошуку
 const plain = (text) => text.toLowerCase().replace(/[ʼ’`]/g, "'");
 
-function findTeas() {
-  const words = plain(filter.text).split(/\s+/).filter(Boolean);
+function findTeas(by = filter) {
+  const words = plain(by.text).split(/\s+/).filter(Boolean);
   const found = teas.filter(reviewed).filter((tea) => {
-    const text = plain(`${tea.name} ${tea.review}`);
-    return (!filter.type || tea.type === filter.type) && (!filter.effect || tea.effect === filter.effect)
-      && (!filter.again || tea.again) && words.every((word) => text.includes(word));
+    const text = plain(`${tea.name} ${tea.type} ${tea.review}`);
+    return (!by.type || tea.type === by.type) && (!by.effect || tea.effect === by.effect)
+      && (!by.again || tea.again) && words.every((word) => text.includes(word));
   });
   // Чаї без оцінки йдуть у кінець; за однакової оцінки новіші вище
-  return filter.byRating ? found.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)) : found;
+  return by.byRating ? found.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)) : found;
 }
 
 async function teaScreen(tea) {
@@ -803,33 +1026,41 @@ async function teaScreen(tea) {
         el('b', {}, tea.out ? '0 г' : tea.left != null ? grams(tea.left) : 'Вказати грами')),
       tea.left != null && !tea.out && bar,
       el('p', { className: 'muted' }, lastDrunk(tea)),
-      tea.out ? el('button', { className: 'primary wide', onclick: () => askRefill(tea) }, 'Поповнити запаси')
-        : el('div', { className: 'pair' },
-          el('button', { className: 'primary', onclick: () => askDose(tea, true) }, 'Заварити'),
-          el('button', { className: 'secondary', onclick: () => askDose(tea, false) }, 'Без таймера')));
+      ...(tea.out ? [el('button', { className: 'primary wide', onclick: () => askRefill(tea) }, 'Поповнити запаси')]
+        : [el('button', { className: 'primary wide', onclick: () => brew(tea) }, brewLabel(tea)),
+          portion(tea) && el('div', { className: 'pair' },
+            el('button', { className: 'secondary', onclick: () => askDose(tea) }, 'Інша порція'),
+            el('button', { className: 'secondary', onclick: () => brew(tea, false) }, 'Без таймера'))]));
+
+  const score = el('span', { className: 'num' });
+  const scoreNote = el('p', { className: 'muted' });
+  const paintScore = () => {
+    score.textContent = tea.rating == null ? '' : String(tea.rating);
+    scoreNote.textContent = tea.rating == null ? 'Торкнись, щоб оцінити' : 'з 10';
+  };
+  paintScore();
+  const hadReview = reviewed(tea);
+  const verdict = el('div', { className: 'verdict' }, el('div', { className: 'score' }, score, scoreNote),
+    rateRow(tea, () => { if (reviewed(tea) !== hadReview) refresh(); else paintScore(); }));
 
   show(
     el('div', { className: 'over' },
       el('button', { className: 'round', 'aria-label': 'Назад', onclick: () => back(1, '#/teas') }, icon('back')),
+      el('span', { className: 'over-name', 'aria-hidden': 'true' }, tea.name),
       el('button', { className: 'text', onclick: () => go(`#/edit/${tea.id}`) }, 'Змінити')),
     () => {
       const hero = look(el('div', { className: 'hero' },
         el('div', { className: 'slides' }, ...(tea.photos.length
           ? tea.photos.map((photo, i) => el('img', { src: photoUrl(photo), alt: `${tea.name}, фото ${i + 1}` }))
-          : [cupArt(tea.type, tea.id)])),
+          : [sceneArt(tea.type, '', true)])),
         tea.photos.length > 1 && el('span', { className: 'slide-count' }, `${tea.photos.length} фото`)), tea.type);
       hero.style.viewTransitionName = 'tea';
       return hero;
     },
-    look(el('div', { className: 'sheet' },
+    look(el('div', { className: 'sheet' }, tea.photos.length > 0 && sceneArt(tea.type, ''),
       tea.type && el('span', { className: 'kind' }, tea.type),
       el('h1', {}, tea.name),
-      tea.rating != null && el('div', { className: 'verdict' },
-        el('span', { className: 'num' }, String(tea.rating)),
-        el('div', {},
-          el('div', { className: 'dots', 'aria-hidden': 'true' }, ...Array.from({ length: Math.max(10, tea.rating) }, (_, i) =>
-            el('i', { className: i < tea.rating ? 'full' : '' }))),
-          el('p', {}, tea.rating > 10 ? 'з 10, понад шкалу' : 'з 10'))),
+      verdict,
       !reviewed(tea) && el('button', { className: 'reminder', onclick: () => go(`#/edit/${tea.id}/review`) }, icon('quote'),
         el('span', {}, el('b', {}, 'Додай відгук'), 'Він з\'явиться у вкладці «Відгуки»')),
       stock,
@@ -855,7 +1086,9 @@ async function editScreen(existing, once, toReview) {
     id: crypto.randomUUID(), created: Date.now(), ...STOCK, once, type: '', rating: null, effect: '', again: false, photos: [],
     ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, ''])),
   });
+  upgrade(tea);
   let dirty = Boolean(saved);
+  let typeChosen = Boolean(tea.type); // обраний тип назва вже не змінює
   let closed = false;
   let timer;
 
@@ -867,6 +1100,7 @@ async function editScreen(existing, once, toReview) {
   const changed = () => { dirty = true; clearTimeout(timer); timer = setTimeout(storeDraft, 300); };
   const finish = async (leave) => {
     closed = true;
+    hideToast();
     clearTimeout(timer);
     await dropMeta(draftKey);
     leave();
@@ -880,6 +1114,7 @@ async function editScreen(existing, once, toReview) {
     tea.name = tea.name.trim();
     if (!tea.name) { toast('Напиши назву чаю'); nameInput.focus(); return; }
     if (tea.once && !reviewed(tea)) { toast('Для разового чаювання додай оцінку або відгук'); return; }
+    if (priceField.bad()) { toast('У ціні впиши лише суму цифрами'); priceField.input.focus(); return; }
     if (!tea.once) {
       const amount = readGrams(stockField.input);
       if (amount === undefined) return;
@@ -903,7 +1138,7 @@ async function editScreen(existing, once, toReview) {
 
   const textField = (key, label, placeholder, tag = 'input') => el('label', { className: 'field' },
     el('span', {}, label),
-    el(tag, { ...(tag === 'input' && { type: 'text' }), value: tea[key], placeholder, name: key,
+    el(tag, { ...(tag === 'input' && { type: 'text' }), value: tea[key], placeholder, name: `tea-${key}`,
       autocomplete: 'off', oninput: (e) => { tea[key] = e.target.value; changed(); } }));
 
   // Кнопки, з яких обирають одну; повторний дотик знімає вибір
@@ -918,8 +1153,76 @@ async function editScreen(existing, once, toReview) {
     return el('div', { className: wrap }, ...buttons);
   };
 
+  // Ціна: сума і вага плиткою; у запис іде перерахунок на 10 г
+  const priceField = (() => {
+    const known = pricePer10(tea.price);
+    let weight = 10;
+    const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', name: 'tea-sum', placeholder: 'Сума, грн',
+      value: known == null ? '' : String(known).replace('.', ','), 'aria-label': 'Ціна, сума у гривнях' });
+    const note = el('p', { className: 'muted form-note', role: 'status' });
+    // null: порожньо, NaN: не число
+    const sum = () => {
+      const clean = input.value.replace(/\s|грн\.?|₴/gi, '').replace(',', '.');
+      return !clean ? null : /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : NaN;
+    };
+    const tiles = [10, 25, 50, 100].map((grams) => el('button', { type: 'button', className: 'chip', onclick: () => {
+      weight = grams;
+      paint();
+      if (sum()) store();
+    } }, `за ${grams}\u00a0г`));
+    const paint = () => {
+      tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', [10, 25, 50, 100][i] === weight));
+      const value = sum();
+      note.textContent = value && weight !== 10 ? `Збережу як ${priceText(value, weight)}` : '';
+      note.hidden = !note.textContent;
+    };
+    const store = () => {
+      const value = sum();
+      if (Number.isNaN(value)) return;
+      tea.price = value ? priceText(value, weight) : '';
+      changed();
+    };
+    input.addEventListener('input', () => { paint(); store(); });
+    paint();
+    return { input, bad: () => Number.isNaN(sum()),
+      node: el('fieldset', { className: 'field' }, el('legend', {}, 'Ціна, грн'), input, el('div', { className: 'chips doses' }, ...tiles), note) };
+  })();
+
   const nameField = textField('name', 'Назва', 'Наприклад: Мі Лан Сян Дан Цун');
   const nameInput = nameField.querySelector('input');
+
+  // Тип: обраний згортається в один рядок, перелік відкривається за дотиком
+  const typeBox = el('div');
+  const paintType = (open = !tea.type) => {
+    if (!open) {
+      typeBox.replaceChildren(look(el('button', { type: 'button', className: 'type-now', onclick: () => paintType(true) },
+        el('span', { className: 'media' }, vesselArt(tea.type)), el('b', {}, tea.type), el('span', { className: 'link' }, 'Змінити')), tea.type));
+      return;
+    }
+    const mine = ownTypes.find((type) => type.name === tea.type);
+    typeBox.replaceChildren(el('div', { className: 'kinds' },
+      ...allTypes().map((type) => {
+        const node = look(el('button', { type: 'button', onclick: () => {
+          tea.type = type;
+          typeChosen = true;
+          changed();
+          paintType(false);
+        } }, vesselArt(type), type.replace('Ароматизований', 'Аромати\u00adзований')), type);
+        node.setAttribute('aria-pressed', tea.type === type);
+        return node;
+      }),
+      el('button', { type: 'button', className: 'own', onclick: () => editType(null, useType) }, icon('plus'), 'Свій тип')),
+    mine ? el('button', { type: 'button', className: 'link', onclick: () => editType(mine, useType) }, `Змінити «${mine.name}»`) : '');
+  };
+  const useType = (name) => { tea.type = name; typeChosen = Boolean(name); changed(); paintType(); };
+  nameInput.addEventListener('input', () => {
+    if (typeChosen) return;
+    const guess = guessType(nameInput.value);
+    if (guess === tea.type) return;
+    tea.type = guess;
+    paintType();
+  });
+  paintType();
 
   const stockField = gramsField(existing ? 'Скільки грам лишилось' : 'Скільки грам купив', tea.left, 'Наприклад: 50');
   stockField.input.name = 'grams';
@@ -940,6 +1243,24 @@ async function editScreen(existing, once, toReview) {
         drawThumbs(); changed();
       } })));
 
+  const review = [
+    el('fieldset', { className: 'field', id: 'review-part' }, el('legend', {}, 'Оцінка з 10'),
+      choice('rating', null, Array.from({ length: 10 }, (_, i) => ({ value: i + 1, content: [String(i + 1)] })), '', 'scale')),
+    textField('review', 'Враження', 'Аромат, смак, післясмак, стан', 'textarea')];
+  const photos = el('fieldset', { className: 'field' }, el('legend', {}, 'Фото'), thumbs);
+  // Для нового чаю видно лише головне, решта відкривається одним дотиком
+  const rest = el('div', {},
+    ...(tea.once ? [] : review),
+    el('fieldset', { className: 'field' }, el('legend', {}, 'Стан після чаю'),
+      choice('effect', '', EFFECTS.map((value) => ({ value, content: [value] })), 'chip', 'chips')),
+    el('label', { className: 'field switch' }, 'Спробувати ще',
+      el('input', { type: 'checkbox', checked: tea.again, onchange: (e) => { tea.again = e.target.checked; changed(); } })),
+    ...DETAILS.map((field) => (field[0] === 'price' ? priceField.node : textField(...field))));
+  const filled = tea.effect || tea.again || DETAILS.some(([key]) => tea[key]) || (!tea.once && (tea.rating != null || tea.review));
+  rest.hidden = !existing && !filled;
+  const more = !rest.hidden ? '' : el('button', { type: 'button', className: 'secondary wide more', onclick: () => { rest.hidden = false; more.remove(); } },
+    tea.once ? 'Ще: стан, походження, ціна' : 'Ще: відгук, походження, ціна');
+
   show(
     el('div', { className: 'form-bar' },
       el('button', { className: 'link', onclick: cancel }, 'Скасувати'),
@@ -947,24 +1268,66 @@ async function editScreen(existing, once, toReview) {
     el('h1', { style: 'margin-top: 10px' }, existing ? 'Змінити запис' : once ? 'Разове чаювання' : 'Новий чай'),
     once && el('p', { className: 'muted' }, 'Відгук збережеться, а у скриню чай не потрапить.'),
     nameField,
-    el('fieldset', { className: 'field' }, el('legend', {}, 'Вид'),
-      choice('type', '', TYPES.map((t) => ({ value: t, content: [cupArt(t, t), t] })), '', 'kinds', look)),
+    el('fieldset', { className: 'field' }, el('legend', {}, 'Тип'), typeBox),
     !tea.once && stockField.node,
-    !tea.once && !existing && el('p', { className: 'muted form-note' }, 'Відгук можна додати пізніше, застосунок нагадає.'),
-    el('h2', { className: 'form-part', id: 'review-part' }, 'Відгук'),
-    el('fieldset', { className: 'field' }, el('legend', {}, 'Оцінка з 10'),
-      choice('rating', null, Array.from({ length: 12 }, (_, i) => ({ value: i + 1, content: [String(i + 1)] })), '', 'scale')),
-    textField('review', 'Враження', 'Аромат, смак, післясмак, стан', 'textarea'),
-    el('fieldset', { className: 'field' }, el('legend', {}, 'Стан після чаю'),
-      choice('effect', '', EFFECTS.map((value) => ({ value, content: [value] })), 'chip', 'chips')),
-    el('label', { className: 'field switch' }, 'Спробувати ще',
-      el('input', { type: 'checkbox', checked: tea.again, onchange: (e) => { tea.again = e.target.checked; changed(); } })),
-    el('fieldset', { className: 'field' }, el('legend', {}, 'Фото'), thumbs),
-    ...DETAILS.map((field) => textField(...field)),
+    ...(tea.once ? [...review, photos] : [photos]),
+    more,
+    rest,
     existing ? el('button', { className: 'link danger field wide', onclick: remove }, 'Видалити запис') : '',
   );
   drawThumbs();
   if (toReview) return () => document.getElementById('review-part').scrollIntoView();
+}
+
+/* ---------- Свій тип чаю ---------- */
+
+// type: наявний свій тип або null. done отримує назву, яку треба поставити чаю.
+function editType(type, done) {
+  const input = el('input', { type: 'text', value: type ? type.name : '', maxLength: 24, autocomplete: 'off', name: 'kind', placeholder: 'Наприклад: Копчений' });
+  let color = type ? PALETTE.findIndex(([brew]) => brew === type.brew) : 0;
+  if (color < 0) color = 0;
+  const swatches = PALETTE.map((pair, i) => {
+    const node = el('button', { type: 'button', 'aria-label': `Колір ${i + 1}`, onclick: () => { color = i; paint(); } });
+    node.style.setProperty('--brew', pair[0]);
+    node.style.setProperty('--field', pair[1]);
+    return node;
+  });
+  const paint = () => swatches.forEach((node, i) => node.setAttribute('aria-pressed', i === color));
+  paint();
+
+  // Чаї з цим типом отримують нову назву разом із ним
+  const retype = async (from, to) => {
+    const mine = teas.filter((tea) => tea.type === from);
+    mine.forEach((tea) => { tea.type = to; });
+    await transact('teas', 'readwrite', (s) => { mine.forEach((tea) => s.put(tea)); });
+    if (chest.type === from) chest.type = '';
+    if (filter.type === from) filter.type = '';
+  };
+  const save = async () => {
+    const name = input.value.trim().replace(/\s+/g, ' ');
+    if (!name) { toast('Напиши назву типу'); input.focus(); return; }
+    const same = allTypes().find((other) => plain(other) === plain(name) && !(type && other === type.name));
+    if (same) { closePopup(); done(same); return; } // такий тип уже є
+    const next = { name, brew: PALETTE[color][0], field: PALETTE[color][1] };
+    if (!(await saveTypes(type ? ownTypes.map((other) => (other === type ? next : other)) : [...ownTypes, next]))) return;
+    if (type && type.name !== name) await retype(type.name, name);
+    closePopup();
+    done(name);
+  };
+  const remove = async () => {
+    const used = teas.filter((tea) => tea.type === type.name).length;
+    if (!(await ask(`Видалити тип «${type.name}»?${used ? ` ${countTeas(used)} залишиться без типу.` : ''}`, 'Видалити', true))) return;
+    if (!(await saveTypes(ownTypes.filter((other) => other !== type)))) return;
+    await retype(type.name, '');
+    closePopup();
+    done('');
+  };
+  openPopup('', popupHead(type ? 'Змінити тип' : 'Свій тип чаю'),
+    el('label', { className: 'field' }, el('span', {}, 'Назва типу'), input),
+    el('fieldset', { className: 'field' }, el('legend', {}, 'Колір настою'), el('div', { className: 'swatches' }, ...swatches)),
+    el('div', { className: 'stack' }, el('button', { className: 'primary', onclick: save }, 'Зберегти'),
+      type && el('button', { className: 'link danger', onclick: remove }, 'Видалити тип')));
+  if (!type) input.focus();
 }
 
 async function shrink(file) {
@@ -998,32 +1361,39 @@ const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
 function buildBackup() {
   const date = new Date();
   const stamp = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-  const data = { format: BACKUP_FORMAT, version: 1, teas: teas.map((t) => ({ ...t, photos: t.photos.map(toBase64) })) };
+  const data = { format: BACKUP_FORMAT, version: 1, types: ownTypes, teas: teas.map((t) => ({ ...t, photos: t.photos.map(toBase64) })) };
   return new File([JSON.stringify(data)], `teatoria-${stamp}.json`, { type: 'application/json' });
 }
 
 function readBackup(text) {
   const data = JSON.parse(text);
   if (data.format !== BACKUP_FORMAT || !Array.isArray(data.teas)) throw new Error('not a backup');
-  return data.teas.map((t) => {
+  const color = /^#[0-9a-f]{6}$/i;
+  const types = (Array.isArray(data.types) ? data.types : [])
+    .filter((t) => t && typeof t.name === 'string' && t.name && color.test(t.brew) && color.test(t.field))
+    .map(({ name, brew, field }) => ({ name, brew, field }));
+  const known = new Set(['Улун', ...allTypes(), ...types.map((t) => t.name)]);
+  const records = data.teas.map((t) => {
     if (typeof t.id !== 'string' || typeof t.name !== 'string' || !t.name) throw new Error('bad record');
-    return {
+    return upgrade({
       ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, String(t[key] || '')])),
       id: t.id,
       created: Number(t.created) || Date.now(),
       drunk: Number(t.drunk) || null,
+      brewed: Number(t.brewed) || null,
       once: Boolean(t.once),
       out: Boolean(t.out),
       left: Number.isFinite(t.left) ? t.left : null,
       bought: Number.isFinite(t.bought) ? t.bought : null,
       dose: Number.isFinite(t.dose) ? t.dose : null,
-      type: TYPES.includes(t.type) ? t.type : '',
+      type: known.has(t.type) ? t.type : '',
       rating: Number.isFinite(t.rating) ? t.rating : null,
       effect: EFFECTS.includes(t.effect) ? t.effect : '',
       again: Boolean(t.again),
       photos: (t.photos || []).map(fromBase64),
-    };
+    });
   });
+  return { records, types };
 }
 
 async function backupScreen() {
@@ -1051,7 +1421,8 @@ async function backupScreen() {
     e.target.value = '';
     if (!picked) return;
     let records;
-    try { records = readBackup(await picked.text()); } catch { toast('Це не файл копії Teatoria'); return; }
+    let types;
+    try { ({ records, types } = readBackup(await picked.text())); } catch { toast('Це не файл копії Teatoria'); return; }
     const known = new Set(teas.map((t) => t.id));
     const same = records.filter((t) => known.has(t.id)).length;
     const question = `У файлі ${countTeas(records.length)}.` +
@@ -1060,6 +1431,8 @@ async function backupScreen() {
     try {
       await transact('teas', 'readwrite', (s) => { records.forEach((t) => s.put(t)); });
     } catch { toast('Не вдалося відновити. Перевір вільне місце на iPhone.'); return; }
+    const fresh = types.filter((type) => !allTypes().includes(type.name));
+    if (fresh.length) await saveTypes([...ownTypes, ...fresh]);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     await loadTeas();
     back(1, '#/');
@@ -1087,7 +1460,16 @@ async function backupScreen() {
 const scrolls = {}; // де залишили «Скриню» і «Відгуки»
 let current = null;
 history.scrollRestoration = 'manual';
-addEventListener('scroll', () => { if (current in scrolls) scrolls[current] = scrollY; }, { passive: true });
+addEventListener('scroll', () => {
+  if (current in scrolls) scrolls[current] = scrollY;
+  coverHead();
+}, { passive: true });
+
+// Коли назва чаю заїжджає під верхні кнопки, вони отримують суцільне тло з назвою
+function coverHead() {
+  const over = view.querySelector('.over');
+  if (over) over.classList.toggle('solid', view.querySelector('.sheet').getBoundingClientRect().top < over.offsetHeight);
+}
 
 async function draw() {
   const [, screen, id, part] = location.hash.split('/');
@@ -1095,17 +1477,19 @@ async function draw() {
   const tab = { '': '#/', teas: '#/teas' }[screen || ''];
   current = null; // прокручування під час заміни екрана не запам'ятовуємо
   closePopup();
-  tabs.hidden = ['new', 'once', 'edit', 'timer'].includes(screen);
+  tabs.hidden = ['new', 'once', 'edit', 'timer', 'grams'].includes(screen);
   for (const button of tabs.querySelectorAll('[data-tab]')) {
     if (button.dataset.tab === tab) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
+  setMood(screen === 'tea' || screen === 'timer' ? tea : null);
   let settle;
   if (screen === 'new' || screen === 'once') await editScreen(null, screen === 'once');
   else if (screen === 'edit' && tea) settle = await editScreen(tea, false, part === 'review');
   else if (screen === 'tea' && tea) await teaScreen(tea);
   else if (screen === 'timer' && tea) await timerScreen(tea);
   else if (screen === 'backup') await backupScreen();
+  else if (screen === 'grams') gramsScreen();
   else if (screen === 'teas') listScreen();
   else chestScreen();
   if (tab) {
@@ -1124,6 +1508,7 @@ async function refresh() {
   else if (screen === 'teas') listScreen();
   else if (!screen) chestScreen();
   scrollTo(0, y);
+  coverHead();
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');

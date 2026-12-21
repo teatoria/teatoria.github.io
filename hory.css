@@ -1,0 +1,182 @@
+/* Дизайн «Гори». Onest: Dmitri Voloshin, Andrey Kudryavtsev, SIL Open Font License 1.1 */
+@font-face { font-family: Onest; src: url(onest-cyrillic.woff2) format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Onest; src: url(onest-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+02BC, U+2000-206F, U+20AC, U+2212; }
+
+:root {
+  --ground: light-dark(#f3f4f1, #111615); --raised: light-dark(#ffffff, #1b2220); --ink: light-dark(#1a2422, #e9eeea); --muted: light-dark(#5a6864, #9daaa5);
+  --line: light-dark(#dce1dc, #2a3431); --jade: light-dark(#2b5148, #a8cabb); --on-jade: light-dark(#ffffff, #10201b); --seal: light-dark(#a63f2c, #c4553f);
+  --display: Onest, -apple-system, system-ui, sans-serif; --ease: cubic-bezier(.22, .8, .24, 1);
+}
+/* Настрій: спокійні типи темні або бліді, бадьорі світлі й насичені. --pace: темп руху */
+[data-mood=zelenyi] { --tone: #e3ecd9; --tink: #1c3220; --tacc: #35683c; --pace: .55; }
+[data-mood=zhovtyi] { --tone: #f0e8cf; --tink: #352c10; --tacc: #7a621c; --pace: 1; }
+[data-mood=bilyi] { --tone: #e9edee; --tink: #243036; --tacc: #4c626b; --pace: 1.6; }
+[data-mood=ulun-svitlyi] { --tone: #dcebea; --tink: #143335; --tacc: #1f6266; --pace: .9; }
+[data-mood=ulun-serednii] { --tone: #e4e8d6; --tink: #263014; --tacc: #50652a; --pace: .8; }
+[data-mood=ulun-temnyi] { --tone: #2b1b11; --tink: #f7e9dc; --tacc: #e3a467; --pace: 1.2; }
+[data-mood=chervonyi] { --tone: #42180f; --tink: #ffebe0; --tacc: #f3a57c; --pace: .6; }
+[data-mood=shen] { --tone: #efe9cd; --tink: #322c10; --tacc: #6e5e19; --pace: .6; }
+[data-mood=shu] { --tone: #1d1917; --tink: #eee6df; --tacc: #d2b9a3; --pace: 1.7; }
+[data-mood=heicha] { --tone: #142623; --tink: #e3efeb; --tacc: #9ccab9; --pace: 1.5; }
+[data-mood=haba] { --tone: #2a2132; --tink: #f1e9f5; --tacc: #d3b8dd; --pace: 1.5; }
+[data-mood=aromat] { --tone: #f3e6e2; --tink: #3d2521; --tacc: #8d4d42; --pace: 1.1; }
+[data-mood=svii] { --tone: color-mix(in srgb, var(--field) 22%, #171b1a); --tink: #eef2f0; --tacc: color-mix(in srgb, var(--brew) 60%, #fff); --pace: 1; }
+:is([data-mood=ulun-temnyi], [data-mood=chervonyi], [data-mood=shu], [data-mood=heicha], [data-mood=haba], [data-mood=svii]) { --lift: 9%; --cta: #1a1413; --head: #fff; }
+:is([data-mood=zelenyi], [data-mood=zhovtyi], [data-mood=bilyi], [data-mood=ulun-svitlyi], [data-mood=ulun-serednii], [data-mood=shen], [data-mood=aromat]) { --lift: 62%; --cta: #fff; --head: var(--tink); }
+[data-mood=skrynia] { --head: #1b2b28; }
+body[data-mood], .pick-card, .brew {
+  --ground: var(--tone); --ink: var(--tink); --jade: var(--tacc); --on-jade: var(--cta);
+  --raised: color-mix(in srgb, #fff var(--lift), var(--tone)); --muted: color-mix(in srgb, var(--tink) 74%, var(--tone)); --line: color-mix(in srgb, var(--tink) 17%, var(--tone));
+}
+body[data-mood]:is([data-mood=ulun-temnyi], [data-mood=chervonyi], [data-mood=shu], [data-mood=heicha], [data-mood=haba], [data-mood=svii]) { color-scheme: dark; }
+body[data-mood]:is([data-mood=zelenyi], [data-mood=zhovtyi], [data-mood=bilyi], [data-mood=ulun-svitlyi], [data-mood=ulun-serednii], [data-mood=shen], [data-mood=aromat]) { color-scheme: light; }
+
+/* Шрифт */
+body { font: 400 17px/1.5 var(--display); transition: background-color .6s var(--ease); }
+h1, h2, .num { font-weight: 450; letter-spacing: -.025em; }
+h1 { font-size: 33px; line-height: 1.12; }
+h2 { font-size: 22px; line-height: 1.2; }
+b, .card-name, .row-main b, .field > span, legend { font-weight: 560 !important; }
+.primary, .secondary, .link, .chip, .brew-now { font-weight: 560; }
+.icon { stroke-width: 1.5; }
+
+/* Рух */
+button, .primary, .secondary, .chip, .card { transition: transform .45s var(--ease), background-color .45s var(--ease), color .45s var(--ease), border-color .45s var(--ease), box-shadow .45s var(--ease), opacity .45s var(--ease); }
+button:active { opacity: 1; transform: scale(.965); }
+#tabs { transition: background-color .6s var(--ease); }
+.level::before { transition: width .8s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+.enter > *, .enter .row:nth-child(-n+8) { animation: rise .7s var(--ease) both; }
+.enter .row:nth-child(2) { animation-delay: .05s; } .enter .row:nth-child(3) { animation-delay: .1s; } .enter .row:nth-child(4) { animation-delay: .15s; } .enter .row:nth-child(5) { animation-delay: .2s; } .enter .row:nth-child(n+6) { animation-delay: .25s; }
+dialog { opacity: 0; transform: translateY(26px) scale(.985); transition: opacity .35s var(--ease), transform .5s var(--ease), display .35s allow-discrete, overlay .35s allow-discrete; }
+dialog[open] { opacity: 1; transform: none; }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(26px) scale(.985); } }
+dialog::backdrop { background: rgb(12 18 16 / .5); opacity: 0; transition: opacity .4s, display .4s allow-discrete, overlay .4s allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+#toast { translate: 0 14px; transition: opacity .4s var(--ease), translate .5s var(--ease); }
+#toast.on { translate: 0 0; }
+::view-transition-group(*) { animation-duration: .6s; animation-timing-function: var(--ease); }
+::view-transition-old(root) { animation: leave .3s ease both; }
+::view-transition-new(root) { animation: arrive .6s var(--ease) both; }
+@keyframes leave { to { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; } }
+
+/* Краєвид */
+.scene { position: relative; display: block; overflow: hidden; background: var(--tone, #8fa39d); isolation: isolate; }
+.scene img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+.scene.own::after { content: ""; position: absolute; inset: 0; background: var(--brew); mix-blend-mode: color; opacity: .5; }
+.living img { animation: breathe calc(26s * var(--pace, 1)) ease-in-out infinite alternate; }
+@keyframes breathe { to { transform: scale(1.07) translateY(-1%); } }
+.mist { position: absolute; left: 0; bottom: 6%; width: 300%; height: 46%; background: url(tuman.webp) 0 0 / 33.334% 100% repeat-x; opacity: .55; animation: drift calc(70s * var(--pace, 1)) linear infinite; pointer-events: none; }
+.mist.far { bottom: 30%; height: 28%; opacity: .32; animation-duration: calc(120s * var(--pace, 1)); animation-direction: reverse; }
+@keyframes drift { to { transform: translateX(-33.334%); } }
+:is([data-mood=shu], [data-mood=ulun-temnyi], [data-mood=chervonyi]) .mist { opacity: .16; } :is([data-mood=shu], [data-mood=chervonyi]) .mist.far { opacity: .1; }
+@media (prefers-color-scheme: dark) { .cabinet .scene img, .row .scene img { filter: brightness(.86); } }
+
+/* Скриня */
+.cabinet { position: relative; padding-bottom: 6px; background: var(--ground); color: var(--ink); }
+.cabinet-scene { position: absolute; inset: 0 0 auto; height: 360px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.cabinet-scene .scene { position: absolute; inset: 0; }
+.cabinet-scene img { object-position: 50% 46%; }
+.cabinet-scene .arrive { animation: arrive 1.2s ease both; }
+.cabinet-head { position: relative; min-height: 236px; color: var(--head); transition: color .8s; }
+.cabinet h1 { font-size: 46px; font-weight: 380; line-height: 1.05; }
+.cabinet-head p { color: inherit; font-size: 16px; }
+.cabinet .round { background: rgb(255 255 255 / .28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.shelf { position: relative; display: flex; gap: 2px; margin: 0 -16px; padding: 10px 10px 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 10px; }
+.shelf::-webkit-scrollbar { display: none; }
+.shelf button { flex: 0 0 87px; display: grid; justify-items: center; align-content: start; padding: 6px 2px 9px; border-radius: 20px; scroll-snap-align: start; text-align: center; }
+.shelf .vessel { width: 80px; transition: transform .7s var(--ease); }
+.shelf b { margin-top: 5px; font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.shelf span { margin-top: 3px; font-size: 13px; line-height: 1.2; color: var(--muted); }
+.shelf [aria-pressed=true] { background: var(--raised); }
+.shelf [aria-pressed=true] .vessel { transform: translateY(-5px) scale(1.06); }
+.cabinet:has([aria-pressed=true]) .shelf button[aria-pressed=false] { opacity: 1; }
+.advice { margin-top: 6px; }
+.advice button { display: grid; grid-template-columns: 28px 1fr; column-gap: 11px; align-items: center; padding: 13px 14px; border: 0; border-radius: 20px; }
+.advice .icon { grid-row: 1 / 3; width: 26px; height: 26px; margin: 0; }
+.advice b { font-size: 16px; } .advice span { margin-top: 0; font-size: 13px; }
+.reminder { background: var(--raised); color: var(--ink); border-radius: 20px; }
+.reminder .icon { color: var(--seal); width: 26px; height: 26px; }
+.remind { background: none; color: var(--seal); padding: 0; border-radius: 0; font-weight: 560; margin: 0; }
+.block { margin-top: 26px; }
+.row { padding: 12px 0; }
+.row .media { width: 62px; border-radius: 16px; }
+.amount { font-size: 19px; font-weight: 450; letter-spacing: -.02em; }
+.level { height: 4px; }
+.brew-now { background: color-mix(in srgb, var(--jade) 14%, transparent); color: var(--jade); }
+
+/* Нижня панель */
+#tabs { background: color-mix(in srgb, var(--raised) 88%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 12px 34px rgb(10 20 17 / .2); }
+#tabs button { font-weight: 500; }
+#tabs .plus { background: var(--seal); color: #fff; }
+
+/* Відгуки */
+.card { background: var(--tone); color: var(--tink); border-radius: 22px; }
+.card-kind { color: inherit; opacity: .78; }
+.badge { background: rgb(255 255 255 / .9); color: #1a2422; font-size: 18px; font-weight: 520; min-width: 38px; height: 38px; }
+.chip { font-weight: 480; } .chip .drop { box-shadow: none; }
+
+/* Чай */
+.hero { background: var(--tone); height: min(40vh, 390px); }
+.over button { background: rgb(18 26 24 / .42); }
+.sheet { background: var(--tone); overflow: clip; }
+.sheet > * { position: relative; }
+.sheet > .scene { position: absolute; inset: 0 0 auto; height: 460px; background: none; opacity: .5; -webkit-mask-image: linear-gradient(#000 25%, transparent); mask-image: linear-gradient(#000 25%, transparent); }
+.sheet > .scene img { object-position: 50% 30%; }
+.kind { background: color-mix(in srgb, var(--tacc) 18%, transparent); color: var(--tink); font-weight: 520; }
+.score .num { font-size: 58px; font-weight: 320; }
+.rate i { border-color: color-mix(in srgb, var(--ink) 38%, transparent); font-weight: 500; transition: background-color .5s var(--ease), transform .5s var(--ease), color .5s; }
+.rate .full i, .brew-rate .rate .full i { background: var(--tacc); border-color: var(--tacc); color: var(--cta); }
+.rate button:nth-child(n) i { transition-delay: calc(var(--i, 0) * 25ms); }
+.stock, .facts div { border: 0; background: color-mix(in srgb, var(--raised) 86%, transparent); }
+.stock-line b { font-size: 24px; font-weight: 450; }
+.secondary { background: transparent; border-color: color-mix(in srgb, var(--jade) 40%, transparent); }
+.review { font-size: 18px; line-height: 1.6; }
+
+/* Порада */
+.pick-card { background: var(--tone); color: var(--tink); }
+.pick-card .media { aspect-ratio: 5 / 4; } .pick-card .scene { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.pick-text { padding-top: 6px; } .pick-text p { color: inherit; opacity: .84; } .pick-text h2 { font-size: 26px; }
+
+/* Форма */
+.type-now .vessel { width: 56px; flex: none; } .type-now .media { width: auto; border-radius: 0; aspect-ratio: auto; overflow: visible; }
+.kinds button { background: var(--tone); color: var(--tink); padding: 8px 3px 9px; font-weight: 500; }
+.kinds .vessel { width: 100%; display: block; padding: 0 4px; margin-bottom: 4px; }
+.kinds .own { background: none; color: var(--jade); }
+.scale button { font-size: 20px; }
+.switch input:checked { background: #3b7565; }
+.form-bar .save { font-weight: 560; }
+
+/* Таймер */
+.brew { position: relative; isolation: isolate; background: var(--tone); color: var(--ink); }
+.brew > .scene { position: absolute; inset: 0; z-index: -1; }
+.brew > .scene::before { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(transparent 42%, color-mix(in srgb, var(--tone) 82%, transparent) 72%, var(--tone)); }
+.brew-head { color: var(--head); } .brew .round { background: color-mix(in srgb, var(--tone) 46%, transparent); color: var(--ink); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.moon { position: relative; display: grid; place-items: center; width: min(74vw, 36vh, 310px); aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--tone) 52%, transparent); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); animation: calm-breath calc(9s * var(--pace, 1)) ease-in-out infinite; }
+@keyframes calm-breath { 50% { transform: scale(1.025); } }
+.moon .vessel { width: 66%; margin-top: 12%; }
+.brew-glass .moon svg { position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); transform: rotate(-90deg); }
+.moon circle { fill: none; stroke: color-mix(in srgb, var(--ink) 20%, transparent); stroke-width: 1; }
+.moon .done { stroke: var(--tacc); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--done, 0)); opacity: 0; transition: stroke-dashoffset .3s linear, opacity .5s; }
+.brew-glass.on .done { opacity: 1; }
+.steam { position: absolute; left: 50%; top: 32%; width: 46px; height: 92px; margin: -40px 0 0 -23px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / .55), transparent); opacity: 0; }
+.on .steam { animation: steam 5.5s ease-out infinite; } .on .steam:nth-of-type(2) { animation-delay: 1.8s; margin-left: -40px; } .on .steam:nth-of-type(3) { animation-delay: 3.6s; margin-left: -8px; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(34px) scale(.6); } 30% { opacity: .75; } 100% { opacity: 0; transform: translateY(-64px) scale(1.5, 1.25); } }
+.brew-time { font-size: 76px; font-weight: 260; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.brew-row { margin-bottom: 16px; } .brew .primary { background: var(--tacc); color: var(--cta); } .brew .link { color: var(--ink); } .brew-note { color: var(--muted); }
+.brew-rate .rate i { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+
+@supports (animation-timeline: scroll()) {
+  .cabinet-scene { animation: away linear both; animation-timeline: scroll(); animation-range: 0 360px; }
+  @keyframes away { to { transform: translateY(90px); opacity: .5; } }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
+
+/* Темний напис на світлому небі; лише нічний краєвид має білий */
+[data-mood]:not([data-mood=shu]) { --head: #1b2b28; } :is([data-mood=chervonyi], [data-mood=ulun-temnyi]) { --head: #32130a !important; } [data-mood=haba] { --head: #241a2d !important; }
+.mist { opacity: .5; }
+.level::before { background: light-dark(color-mix(in srgb, var(--brew) 88%, #000), color-mix(in srgb, var(--brew) 68%, #fff)); }
+body[data-mood] .level::before { background: var(--tacc); }
+.cabinet-scene[data-type="Червоний"] img { object-position: 50% 4%; } .cabinet-scene[data-type="Улун темний"] img { object-position: 50% 0; } .cabinet-scene[data-type="Хей ча"] img { object-position: 50% 0; }
