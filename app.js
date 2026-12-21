@@ -55,6 +55,7 @@ const DETAILS = [
 const TEXT_FIELDS = ['name', 'review', ...DETAILS.map(([key]) => key)];
 const BACKUP_FORMAT = 'teatoria-backup';
 
+const android = /Android/i.test(navigator.userAgent);
 const view = document.getElementById('view');
 const tabs = document.getElementById('tabs');
 let teas = [];
@@ -136,7 +137,7 @@ function useTypes(types) {
   ownTypes.forEach((type) => { LOOK[type.name] = [type.brew, type.field]; });
 }
 async function saveTypes(types) {
-  try { await setMeta('types', types); } catch { toast('Не вдалося зберегти. Перевір вільне місце на iPhone.'); return false; }
+  try { await setMeta('types', types); } catch { toast('Не вдалося зберегти. Перевір вільне місце на телефоні.'); return false; }
   useTypes(types);
   return true;
 }
@@ -169,7 +170,7 @@ async function saveTea(tea) {
     await transact('teas', 'readwrite', (s) => s.put(tea));
     return true;
   } catch {
-    toast('Не вдалося зберегти. Перевір вільне місце на iPhone.');
+    toast('Не вдалося зберегти. Перевір вільне місце на телефоні.');
     return false;
   }
 }
@@ -853,6 +854,8 @@ function chestScreen() {
     el('div', { className: 'shelf' }, vessel('', 'Усі', stocked.length), ...kinds.map((type) => vessel(type, type.replace('Ароматизований', 'Аромати\u00adзований'), count(type)))));
 
   if (!mine.length) {
+    changeScene(scene, '');
+    cabinet.dataset.mood = 'skrynia';
     return show(cabinet, el('div', { className: 'nothing' },
       el('h2', {}, 'Перший чай'),
       el('p', { className: 'muted', style: 'margin: 8px 0 22px' }, 'Додай чай, який купив, або віднови записи з файлу.'),
@@ -1401,19 +1404,23 @@ async function backupScreen() {
   // Файл готується заздалегідь: iPhone відкриває меню «Поділитися» лише одразу після дотику
   const file = teas.length ? buildBackup() : null;
 
+  const download = () => {
+    const url = URL.createObjectURL(file);
+    el('a', { href: url, download: file.name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
   const save = async () => {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    // Chrome на Android не вміє ділитися файлами .json, тому там файл завантажується
+    if (!android && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch (error) {
-        if (error.name !== 'AbortError') toast('Не вдалося зберегти копію. Спробуй ще раз.');
-        return;
+        if (error.name === 'AbortError') return;
+        if (error.name !== 'NotAllowedError') { toast('Не вдалося зберегти копію. Спробуй ще раз.'); return; }
+        download();
       }
-    } else {
-      const url = URL.createObjectURL(file);
-      el('a', { href: url, download: file.name }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    }
+    } else download();
     await setMeta('lastBackup', Date.now());
     backupScreen();
+    if (android) toast('Файл шукай у «Завантаженнях»');
   };
 
   const restore = async (e) => {
@@ -1430,7 +1437,7 @@ async function backupScreen() {
     if (!(await ask(question, 'Відновити'))) return;
     try {
       await transact('teas', 'readwrite', (s) => { records.forEach((t) => s.put(t)); });
-    } catch { toast('Не вдалося відновити. Перевір вільне місце на iPhone.'); return; }
+    } catch { toast('Не вдалося відновити. Перевір вільне місце на телефоні.'); return; }
     const fresh = types.filter((type) => !allTypes().includes(type.name));
     if (fresh.length) await saveTypes([...ownTypes, ...fresh]);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -1444,14 +1451,17 @@ async function backupScreen() {
     el('h1', {}, 'Копія'),
     el('section', { className: 'panel' },
       el('h2', {}, 'Зберегти копію'),
-      el('p', { className: 'muted' }, 'Записи є лише на цьому iPhone. Збережи файл у «Файли» → iCloud Drive, щоб не втратити їх.'),
+      el('p', { className: 'muted' }, android
+        ? 'Записи є лише на цьому телефоні. Файл копії з\'явиться в «Завантаженнях». Збережи його ще й на Google Диску, щоб не втратити записи.'
+        : 'Записи є лише на цьому iPhone. Збережи файл у «Файли» → iCloud Drive, щоб не втратити їх.'),
       el('p', {}, last ? `Остання копія: ${new Date(last).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Копії ще не було.'),
       file ? el('button', { className: 'primary wide', onclick: save }, 'Зберегти копію') : el('p', { className: 'muted' }, 'Спершу додай хоча б один чай.')),
     el('section', { className: 'panel' },
       el('h2', {}, 'Відновити з файлу'),
       el('p', { className: 'muted' }, 'Обери раніше збережений файл. Інші записи залишаться на місці.'),
       el('label', { className: 'secondary wide' }, 'Обрати файл',
-        el('input', { type: 'file', accept: '.json,application/json', className: 'hidden-input', onchange: restore }))),
+        // Android часом не впізнає .json і робить файл сірим, тому там показуємо всі
+        el('input', { type: 'file', accept: android ? '' : '.json,application/json', className: 'hidden-input', onchange: restore }))),
   );
 }
 
@@ -1527,7 +1537,7 @@ tabs.append(
 loadTeas().then(draw, () => {
   tabs.hidden = true;
   show(el('div', { className: 'nothing' }, el('h1', {}, 'Записи не відкрилися'),
-    el('p', { className: 'muted' }, 'Закрий застосунок і відкрий його ще раз. У приватному режимі Safari він не працює.')));
+    el('p', { className: 'muted' }, 'Закрий застосунок і відкрий його ще раз. У приватному режимі браузера він не працює.')));
 });
 
 if ('serviceWorker' in navigator) {
