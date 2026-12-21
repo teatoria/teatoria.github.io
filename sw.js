@@ -1,6 +1,6 @@
 // Застосунок відкривається без інтернету. Після зміни файлів збільш номер версії.
-const CACHE = 'teatoria-1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'teatoria-4';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'forum-cyrillic.woff2', 'forum-latin.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE)
