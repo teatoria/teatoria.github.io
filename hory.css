@@ -180,3 +180,18 @@ dialog[open]::backdrop { opacity: 1; }
 .level::before { background: light-dark(color-mix(in srgb, var(--brew) 88%, #000), color-mix(in srgb, var(--brew) 68%, #fff)); }
 body[data-mood] .level::before { background: var(--tacc); }
 .cabinet-scene[data-type="Червоний"] img { object-position: 50% 4%; } .cabinet-scene[data-type="Улун темний"] img { object-position: 50% 0; } .cabinet-scene[data-type="Хей ча"] img { object-position: 50% 0; }
+
+/* Нижня панель: заливка переїжджає до активної вкладки. Без розмиття тла: iPhone під час переходу не обрізає його за заокругленням */
+#tabs { background: linear-gradient(var(--raised), var(--raised)), var(--ground); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#tabs::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 84px) / 2); border-radius: 28px; background: var(--jade); opacity: 0; transition: transform .55s cubic-bezier(.3, 1.25, .5, 1), opacity .3s; }
+#tabs:has([aria-current])::before { opacity: 1; }
+#tabs:has([data-tab="#/teas"][aria-current])::before { transform: translateX(calc(100% + 72px)); }
+#tabs button { position: relative; transition: color .35s, transform .3s var(--ease); }
+#tabs [data-tab] { align-content: center; min-height: 56px; }
+#tabs [data-tab]:active { transform: scale(.92); }
+#tabs [aria-current=page] { color: var(--on-jade); font-weight: 600; }
+#tabs [aria-current=page] .icon { animation: tab-on .55s var(--ease); }
+@keyframes tab-on { 40% { transform: translateY(-3px) scale(1.14); } }
+::view-transition-old(tabs) { display: none; }
+::view-transition-new(tabs) { animation: none; }
+.link.danger { color: var(--danger); }

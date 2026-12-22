@@ -95,7 +95,8 @@ const dropMeta = (key) => transact('meta', 'readwrite', (s) => s.delete(key));
 // Запаси. once: разове чаювання, чаю немає у скрині. out: закінчився.
 // left: скільки грам лишилось (null, якщо не вказано). bought: скільки було після купівлі.
 // dose: остання порція. brewed: коли її списано.
-const STOCK = { once: false, out: false, left: null, bought: null, dose: null, drunk: null, brewed: null };
+// buys: покупки [{ at, grams, sum, shop }], новіші вище. Для чаювання в закладі grams дорівнює null.
+const STOCK = { once: false, out: false, left: null, bought: null, dose: null, drunk: null, brewed: null, buys: [] };
 
 function guessType(name) {
   const words = ` ${name.toLowerCase().replace(/[^a-zа-яіїєґ]+/g, ' ')} `;
@@ -115,6 +116,9 @@ function pricePer10(text) {
 
 // Записи з попередніх версій: один «Улун» замість трьох і оцінки понад 10
 function upgrade(tea) {
+  tea.tasted = tea.tasted || null; // дата теперішнього відгуку; у старих записів її немає
+  tea.past = tea.past || []; // попередні відгуки
+  tea.buys = tea.buys || [];
   if (tea.type === 'Улун') {
     const guess = guessType(tea.name);
     tea.type = guess.startsWith('Улун') ? guess : 'Улун середній';
@@ -151,6 +155,57 @@ async function loadTeas() {
 const inChest = (tea) => !tea.once;
 const available = (tea) => !tea.once && !tea.out;
 const reviewed = (tea) => Boolean(tea.review.trim() || tea.rating != null || tea.effect);
+
+/* ---------- Дати, відгуки й покупки ---------- */
+
+const pad = (n) => String(n).padStart(2, '0');
+const dayValue = (time) => { const d = new Date(time); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const dateText = (time, month = 'long') => new Date(time).toLocaleDateString('uk-UA', { day: 'numeric', month, year: 'numeric' }).replace(/\s*р\.$/, '');
+const money = (sum) => `${sum.toLocaleString('uk-UA', { maximumFractionDigits: sum < 100 ? 2 : 0 })}\u00a0грн`;
+const cents = (sum) => Math.round(sum * 100) / 100;
+const byDate = (a, b) => (b.at || 0) - (a.at || 0);
+
+// Поле дати. value() дає час або null, якщо дати немає. Той самий день не змінює збережений час.
+function dateField(label, time, onchange) {
+  const input = el('input', { type: 'date', value: time ? dayValue(time) : '', max: dayValue(Date.now()), name: 'day', onchange: () => onchange && onchange(value()) });
+  const value = () => {
+    if (!input.value) return null;
+    if (time && input.value === dayValue(time)) return time;
+    if (input.value >= dayValue(Date.now())) return Date.now();
+    return new Date(`${input.value}T12:00`).getTime();
+  };
+  return { input, value, node: el('label', { className: 'field' }, el('span', {}, label), input) };
+}
+
+// Усі відгуки про чай, новіші вище. Найновіший лежить у самому записі, решта в past.
+const reviewsOf = (tea) => [...(reviewed(tea) ? [{ at: tea.tasted, rating: tea.rating, effect: tea.effect, review: tea.review }] : []), ...tea.past];
+function setReviews(tea, list) {
+  const [last, ...past] = [...list].sort(byDate);
+  const { at, rating, effect, review } = last || { at: null, rating: null, effect: '', review: '' };
+  Object.assign(tea, { tasted: at, rating, effect, review, past });
+}
+
+// Ціна й магазин у записі завжди з найновішої покупки, де вони відомі
+function setBuys(tea, list) {
+  tea.buys = [...list].sort(byDate);
+  const priced = tea.buys.find((buy) => buy.grams && buy.sum);
+  const placed = tea.buys.find((buy) => buy.shop);
+  if (priced) tea.price = priceText(priced.sum, priced.grams);
+  if (placed) tea.shop = placed.shop;
+}
+
+// Відомі магазини, останні вище
+function knownShops() {
+  const names = [...teas.flatMap((tea) => tea.buys).sort(byDate).map((buy) => buy.shop), ...teas.map((tea) => tea.shop)];
+  const seen = new Map();
+  names.filter(Boolean).forEach((name) => { if (!seen.has(plain(name.trim()))) seen.set(plain(name.trim()), name.trim()); });
+  return [...seen.values()];
+}
+// Та сама назва, написана іншими літерами, лишається одним магазином
+const shopName = (text) => {
+  const name = text.trim().replace(/\s+/g, ' ');
+  return knownShops().find((other) => plain(other) === plain(name)) || name;
+};
 
 function setLeft(tea, grams) {
   tea.left = grams == null ? null : Math.max(0, Math.round(grams * 10) / 10);
@@ -212,6 +267,9 @@ const ICONS = {
   clock: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2',
   check: 'M5 12.500l4.500 4.500L19 7.500',
   close: 'M6 6l12 12M18 6L6 18',
+  chart: 'M4 20h16M7 16.500V12M12 16.500V5M17 16.500V9',
+  prev: 'M14.500 6l-6 6 6 6',
+  next: 'M9.500 6l6 6-6 6',
   leaf: 'M5 19C4 10 9 4 20 4c0 11-6 16-15 15zM5 19l8-8',
 };
 
@@ -559,18 +617,23 @@ function askDose(tea) {
 
 function askRefill(tea) {
   const { input, node } = gramsField('Інша кількість', null, 'Наприклад: 30');
+  const price = priceInput(tea.price, () => {});
+  const shop = shopInput('Де купив', 'Назва магазину', tea.shop);
   const refill = async (bought) => {
-    const before = stockOf(tea);
+    if (price.bad()) { toast('У ціні впиши лише суму цифрами'); price.input.focus(); return; }
+    const before = { ...stockOf(tea), price: tea.price, shop: tea.shop };
+    const paid = price.paidFor(bought);
     const rest = tea.out || tea.once ? 0 : tea.left;
     tea.once = false;
     tea.out = false;
     tea.left = bought ? Math.round(((rest || 0) + bought) * 10) / 10 : rest || null;
     tea.bought = tea.left;
+    setBuys(tea, [{ at: Date.now(), grams: bought || null, sum: paid, shop: shop.value() }, ...tea.buys]);
     if (!(await saveTea(tea))) { Object.assign(tea, before); return; }
     Object.assign(chest, { type: '', noReview: false });
     closePopup();
     refresh();
-    toast(tea.left ? `У скрині ${grams(tea.left)}` : 'Чай знову у скрині', 'Скасувати', async () => {
+    toast((tea.left ? `У скрині ${grams(tea.left)}` : 'Чай знову у скрині') + (paid ? `, записано ${money(paid)}` : ''), 'Скасувати', async () => {
       Object.assign(tea, before);
       await saveTea(tea);
       refresh();
@@ -581,6 +644,8 @@ function askRefill(tea) {
       : tea.out ? 'Зараз закінчився. Скільки купив?'
         : tea.left != null ? `У скрині ще ${grams(tea.left)}, нова покупка додасться.`
           : 'Старий залишок не вказано, тож рахуватиму лише нову покупку.'),
+    price.node, shop.node,
+    el('p', { className: 'field label' }, 'Скільки купив'),
     el('div', { className: 'chips doses' }, ...[25, 50, 100].map((n) => el('button', { className: 'chip', onclick: () => refill(n) }, grams(n)))),
     node,
     el('div', { className: 'stack' },
@@ -588,6 +653,39 @@ function askRefill(tea) {
         const bought = readGrams(input);
         if (bought !== undefined) refill(bought);
       } }, 'Поповнити')));
+}
+
+// Одна покупка: дописати минулу (index null) або виправити записану. Залишок у скрині не змінюється.
+function askBuy(tea, index = null) {
+  const buy = index == null ? { at: Date.now(), grams: null, sum: null, shop: tea.shop } : tea.buys[index];
+  const visit = index == null ? tea.once : tea.once && !buy.grams;
+  const day = dateField(visit ? 'Коли пив' : 'Коли купив', buy.at);
+  const amount = gramsField('Скільки грам', buy.grams, 'Наприклад: 50');
+  const paid = sumField('Скільки заплатив разом', buy.sum);
+  const shop = shopInput(visit ? 'Де пив' : 'Де купив', visit ? 'Назва чайної' : 'Назва магазину', buy.shop);
+  const apply = async (list) => {
+    const before = { buys: tea.buys, price: tea.price, shop: tea.shop };
+    setBuys(tea, list);
+    if (!(await saveTea(tea))) { Object.assign(tea, before); return; }
+    closePopup();
+    refresh();
+  };
+  const others = tea.buys.filter((_, i) => i !== index);
+  const save = () => {
+    const weight = visit ? null : readGrams(amount.input);
+    if (weight === undefined) return;
+    if (Number.isNaN(paid.value())) { toast('Впиши лише суму цифрами'); paid.input.focus(); return; }
+    if (!day.value()) { toast('Обери дату'); return; }
+    if (!weight && !paid.value() && !shop.value()) { toast('Впиши суму, грами або місце'); return; }
+    apply([{ at: day.value(), grams: weight || null, sum: paid.value(), shop: shop.value() }, ...others]);
+  };
+  openPopup('', popupHead(index == null ? (visit ? 'Дописати чаювання' : 'Дописати покупку') : (visit ? 'Чаювання' : 'Покупка')),
+    !visit && el('p', { className: 'muted' }, 'Лише для статистики. Грами у скрині не зміняться.'),
+    day.node, !visit && amount.node, paid.node, shop.node,
+    el('div', { className: 'stack' }, el('button', { className: 'primary', onclick: save }, 'Зберегти'),
+      index != null && el('button', { className: 'link danger', onclick: async () => {
+        if (await ask('Видалити цей запис зі статистики?', 'Видалити', true)) apply(others);
+      } }, 'Видалити')));
 }
 
 function askLeft(tea) {
@@ -751,9 +849,12 @@ async function timerScreen(tea) {
 // Ряд 1–10. Повторний дотик до тієї самої оцінки прибирає її.
 function rateRow(tea, onchange) {
   const rate = async (value) => {
-    const before = tea.rating;
-    tea.rating = before === value ? null : value;
-    if (!(await saveTea(tea))) tea.rating = before;
+    const before = { rating: tea.rating, effect: tea.effect, review: tea.review, tasted: tea.tasted, past: tea.past };
+    const first = !reviewed(tea);
+    tea.rating = before.rating === value ? null : value;
+    if (first) tea.tasted = Date.now();
+    if (!reviewed(tea)) setReviews(tea, tea.past);
+    if (!(await saveTea(tea))) Object.assign(tea, before);
     paint();
     onchange();
   };
@@ -779,7 +880,8 @@ function teaCard(tea) {
   tea.again && el('span', { className: 'again-mark', role: 'img', 'aria-label': 'Спробувати ще' }, icon('again')),
   el('span', { className: 'card-text' },
     el('span', { className: 'card-name' }, tea.name),
-    el('span', { className: 'card-kind' }, [tea.type, tea.once && 'разове чаювання'].filter(Boolean).join(', ')))), tea.type);
+    el('span', { className: 'card-kind' }, [tea.type, tea.once && 'разове чаювання'].filter(Boolean).join(', ')),
+    tea.tasted && el('span', { className: 'card-kind' }, dateText(tea.tasted, 'short')))), tea.type);
 }
 
 function chestRow(tea) {
@@ -853,10 +955,14 @@ function chestScreen() {
       el('button', { className: 'round', 'aria-label': 'Копія записів', onclick: () => go('#/backup') }, icon('copy'))),
     el('div', { className: 'shelf' }, vessel('', 'Усі', stocked.length), ...kinds.map((type) => vessel(type, type.replace('Ароматизований', 'Аромати\u00adзований'), count(type)))));
 
+  const thisMonth = spent(allBuys().filter((buy) => buy.at >= monthStart(0)));
+  const toStats = el('button', { className: 'to-stats', onclick: () => go('#/stats') }, icon('chart'), el('b', {}, 'Витрати й магазини'),
+    el('span', {}, thisMonth ? `Цього місяця ${money(thisMonth)}` : 'Статистика покупок'));
+
   if (!mine.length) {
     changeScene(scene, '');
     cabinet.dataset.mood = 'skrynia';
-    return show(cabinet, el('div', { className: 'nothing' },
+    return show(cabinet, teas.length > 0 && (() => el('div', { className: 'advice' }, toStats)), el('div', { className: 'nothing' },
       el('h2', {}, 'Перший чай'),
       el('p', { className: 'muted', style: 'margin: 8px 0 22px' }, 'Додай чай, який купив, або віднови записи з файлу.'),
       el('button', { className: 'primary wide', onclick: addMenu }, 'Додати чай'),
@@ -867,7 +973,8 @@ function chestScreen() {
   show(cabinet,
     el('div', { className: 'advice' },
       el('button', { onclick: () => suggest('Що заварити', anyTea()) }, icon('shuffle'), el('b', {}, 'Що заварити'), el('span', {}, 'Випадковий чай')),
-      el('button', { onclick: () => suggest('Давно не пив', longAgo()) }, icon('clock'), el('b', {}, 'Давно не пив'), el('span', {}, 'Забутий чай'))),
+      el('button', { onclick: () => suggest('Давно не пив', longAgo()) }, icon('clock'), el('b', {}, 'Давно не пив'), el('span', {}, 'Забутий чай')),
+      toStats),
     waiting.length ? el('button', { className: 'reminder', onclick: () => {
       if (waiting.length === 1) { go(`#/edit/${waiting[0].id}/review`); return; }
       chest.noReview = true;
@@ -993,12 +1100,13 @@ const plain = (text) => text.toLowerCase().replace(/[ʼ’`]/g, "'");
 function findTeas(by = filter) {
   const words = plain(by.text).split(/\s+/).filter(Boolean);
   const found = teas.filter(reviewed).filter((tea) => {
-    const text = plain(`${tea.name} ${tea.type} ${tea.review}`);
+    const text = plain([tea.name, tea.type, tea.review, ...tea.past.map((old) => old.review)].join(' '));
     return (!by.type || tea.type === by.type) && (!by.effect || tea.effect === by.effect)
       && (!by.again || tea.again) && words.every((word) => text.includes(word));
   });
   // Чаї без оцінки йдуть у кінець; за однакової оцінки новіші вище
-  return by.byRating ? found.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)) : found;
+  return by.byRating ? found.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1))
+    : found.sort((a, b) => (b.tasted || b.created) - (a.tasted || a.created));
 }
 
 async function teaScreen(tea) {
@@ -1042,9 +1150,10 @@ async function teaScreen(tea) {
     scoreNote.textContent = tea.rating == null ? 'Торкнись, щоб оцінити' : 'з 10';
   };
   paintScore();
-  const hadReview = reviewed(tea);
+  const state = () => `${reviewed(tea)} ${tea.past.length}`;
+  const before = state();
   const verdict = el('div', { className: 'verdict' }, el('div', { className: 'score' }, score, scoreNote),
-    rateRow(tea, () => { if (reviewed(tea) !== hadReview) refresh(); else paintScore(); }));
+    rateRow(tea, () => { if (state() !== before) refresh(); else paintScore(); }));
 
   show(
     el('div', { className: 'over' },
@@ -1073,9 +1182,23 @@ async function teaScreen(tea) {
           scrolls['#/teas'] = 0;
           go('#/teas');
         } }, icon('leaf'), tea.effect)),
+      reviewed(tea) && el('p', { className: 'review-date' }, tea.tasted ? `Відгук від ${dateText(tea.tasted)}` : 'Відгук без дати'),
       tea.review && el('p', { className: 'review' }, tea.review),
+      reviewed(tea) && el('button', { className: 'secondary wide try-again', onclick: () => go(`#/again/${tea.id}`) }, 'Спробував ще раз'),
+      tea.past.length > 0 && el('section', { className: 'log' }, el('h2', {}, 'Попередні відгуки'),
+        el('ul', { className: 'rows' }, ...tea.past.map((old, i) => el('li', { className: 'row' },
+          el('button', { className: 'log-item', onclick: () => go(`#/again/${tea.id}/${i}`) },
+            el('span', { className: 'log-head' }, el('b', {}, old.at ? dateText(old.at) : 'Без дати'),
+              old.rating != null && el('b', { className: 'log-value' }, `${old.rating} з 10`)),
+            (old.effect || old.review) && el('span', { className: 'log-text' }, [old.effect, old.review].filter(Boolean).join('\n'))))))),
       details.length > 0 && el('dl', { className: 'facts' }, ...details.map(([key, label]) =>
-        el('div', {}, el('dt', {}, label), el('dd', {}, tea[key]))))), tea.type));
+        el('div', {}, el('dt', {}, key === 'shop' && tea.once ? 'Де пив' : label), el('dd', {}, tea[key])))),
+      el('section', { className: 'log' }, el('h2', {}, tea.once ? 'Витрати' : 'Покупки'),
+        tea.buys.length > 0 && el('ul', { className: 'rows' }, ...tea.buys.map((buy, i) => el('li', { className: 'row' },
+          el('button', { className: 'log-item', onclick: () => askBuy(tea, i) },
+            el('span', { className: 'log-head' }, el('b', {}, dateText(buy.at)), el('b', { className: 'log-value' }, buy.sum ? money(buy.sum) : 'Без ціни')),
+            el('span', {}, [buy.grams && grams(buy.grams), buy.shop].filter(Boolean).join(', ')))))),
+        el('button', { className: 'link', onclick: () => askBuy(tea) }, tea.once ? 'Дописати чаювання' : 'Дописати покупку'))), tea.type));
 
   const photo = view.querySelector('.slides img');
   if (photo) await Promise.race([photo.decode().catch(() => {}), new Promise((done) => setTimeout(done, 250))]);
@@ -1090,6 +1213,10 @@ async function editScreen(existing, once, toReview) {
     ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, ''])),
   });
   upgrade(tea);
+  if (!saved && !reviewed(tea)) tea.tasted = Date.now(); // дата майбутнього відгуку
+  // Перша покупка нового чаю або чаювання в закладі: сума і дата живуть у чернетці, у запис ідуть як buys
+  const visitAt = existing && once ? tea.buys.findIndex((buy) => !buy.grams) : -1;
+  const deal = { sum: visitAt >= 0 ? tea.buys[visitAt].sum : null, at: Date.now(), ...tea.deal };
   let dirty = Boolean(saved);
   let typeChosen = Boolean(tea.type); // обраний тип назва вже не змінює
   let closed = false;
@@ -1098,7 +1225,7 @@ async function editScreen(existing, once, toReview) {
   // Чернетка переживає випадкове закриття застосунку
   const storeDraft = () => {
     clearTimeout(timer);
-    if (!closed && dirty) return setMeta(draftKey, tea).catch(() => {});
+    if (!closed && dirty) return setMeta(draftKey, { ...tea, deal }).catch(() => {});
   };
   const changed = () => { dirty = true; clearTimeout(timer); timer = setTimeout(storeDraft, 300); };
   const finish = async (leave) => {
@@ -1124,15 +1251,41 @@ async function editScreen(existing, once, toReview) {
       if (amount !== tea.left) setLeft(tea, amount);
     }
     if (!existing) Object.assign(chest, { type: '', noReview: false });
-    if (!existing && reviewed(tea)) tea.drunk = Date.now();
+    if (spentField && Number.isNaN(spentField.value())) { toast('Впиши лише суму цифрами'); spentField.input.focus(); return; }
+    if (!reviewed(tea)) tea.tasted = null;
+    else tea.tasted = reviewDay.value() || (existing && reviewed(existing) ? null : Date.now());
+    setReviews(tea, reviewsOf(tea));
+    if (!existing && reviewed(tea)) tea.drunk = tea.tasted || Date.now();
+    storeDeal();
+    delete tea.deal;
     if (!(await saveTea(tea))) return;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     await loadTeas();
     await finish(() => (existing ? back(1, `#/tea/${tea.id}`) : switchTo(`#/tea/${tea.id}`)));
     toast('Збережено');
   };
+  // Переносить ціну, суму й магазин у покупки
+  const storeDeal = () => {
+    tea.shop = shopName(tea.shop);
+    if (once) {
+      const sum = spentField.value();
+      if (visitAt >= 0) setBuys(tea, tea.buys.map((buy, i) => (i === visitAt ? { ...buy, sum, shop: tea.shop } : buy)));
+      else if (sum || (!existing && tea.shop)) setBuys(tea, [{ at: tea.tasted || Date.now(), grams: null, sum, shop: tea.shop }, ...tea.buys]);
+    } else if (!existing) {
+      const paid = priceField.paidFor(tea.left);
+      if (tea.left || tea.price || tea.shop) tea.buys = [{ at: buyDay.value() || Date.now(), grams: tea.left || null, sum: paid, shop: tea.shop }];
+    } else {
+      // Виправлена ціна або магазин стосуються найновішої покупки
+      const last = tea.buys.findIndex((buy) => buy.grams);
+      if (last < 0) return;
+      const { grams: weight, sum, shop } = tea.buys[last];
+      tea.buys = tea.buys.map((buy, i) => (i !== last ? buy : { ...buy,
+        sum: tea.price === existing.price ? sum : priceField.paidFor(weight),
+        shop: tea.shop === existing.shop ? shop : tea.shop }));
+    }
+  };
   const remove = async () => {
-    if (!(await ask(`Видалити «${existing.name}»? Повернути запис можна буде лише з копії.`, 'Видалити', true))) return;
+    if (!(await ask(`Видалити «${existing.name}»?${existing.buys.length ? ' Його покупки зникнуть і зі статистики.' : ''} Повернути запис можна буде лише з копії.`, 'Видалити', true))) return;
     await transact('teas', 'readwrite', (s) => s.delete(existing.id));
     await loadTeas();
     await finish(() => back(2, '#/'));
@@ -1144,52 +1297,8 @@ async function editScreen(existing, once, toReview) {
     el(tag, { ...(tag === 'input' && { type: 'text' }), value: tea[key], placeholder, name: `tea-${key}`,
       autocomplete: 'off', oninput: (e) => { tea[key] = e.target.value; changed(); } }));
 
-  // Кнопки, з яких обирають одну; повторний дотик знімає вибір
-  const choice = (key, empty, options, className, wrap, dress = (node) => node) => {
-    const buttons = options.map(({ value, content }) => dress(el('button', { type: 'button', className, onclick: () => {
-      tea[key] = tea[key] === value ? empty : value;
-      paint();
-      changed();
-    } }, ...content), value));
-    const paint = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', tea[key] === options[i].value));
-    paint();
-    return el('div', { className: wrap }, ...buttons);
-  };
-
-  // Ціна: сума і вага плиткою; у запис іде перерахунок на 10 г
-  const priceField = (() => {
-    const known = pricePer10(tea.price);
-    let weight = 10;
-    const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', name: 'tea-sum', placeholder: 'Сума, грн',
-      value: known == null ? '' : String(known).replace('.', ','), 'aria-label': 'Ціна, сума у гривнях' });
-    const note = el('p', { className: 'muted form-note', role: 'status' });
-    // null: порожньо, NaN: не число
-    const sum = () => {
-      const clean = input.value.replace(/\s|грн\.?|₴/gi, '').replace(',', '.');
-      return !clean ? null : /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : NaN;
-    };
-    const tiles = [10, 25, 50, 100].map((grams) => el('button', { type: 'button', className: 'chip', onclick: () => {
-      weight = grams;
-      paint();
-      if (sum()) store();
-    } }, `за ${grams}\u00a0г`));
-    const paint = () => {
-      tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', [10, 25, 50, 100][i] === weight));
-      const value = sum();
-      note.textContent = value && weight !== 10 ? `Збережу як ${priceText(value, weight)}` : '';
-      note.hidden = !note.textContent;
-    };
-    const store = () => {
-      const value = sum();
-      if (Number.isNaN(value)) return;
-      tea.price = value ? priceText(value, weight) : '';
-      changed();
-    };
-    input.addEventListener('input', () => { paint(); store(); });
-    paint();
-    return { input, bad: () => Number.isNaN(sum()),
-      node: el('fieldset', { className: 'field' }, el('legend', {}, 'Ціна, грн'), input, el('div', { className: 'chips doses' }, ...tiles), note) };
-  })();
+  const choice = (...options) => choiceRow(tea, changed, ...options);
+  const priceField = priceInput(tea.price, (price) => { tea.price = price; changed(); });
 
   const nameField = textField('name', 'Назва', 'Наприклад: Мі Лан Сян Дан Цун');
   const nameInput = nameField.querySelector('input');
@@ -1227,6 +1336,11 @@ async function editScreen(existing, once, toReview) {
   });
   paintType();
 
+  const reviewDay = dateField('Дата відгуку', tea.tasted, (time) => { tea.tasted = time; changed(); });
+  const buyDay = dateField('Дата покупки', deal.at, (time) => { deal.at = time; changed(); });
+  const spentField = once ? sumField('Скільки заплатив, грн', deal.sum, (sum) => { deal.sum = sum; changed(); }) : null;
+  const shopField = shopInput(once ? 'Де пив' : 'Де куплено', once ? 'Назва чайної' : 'Назва магазину', tea.shop, (name) => { tea.shop = name; changed(); });
+
   const stockField = gramsField(existing ? 'Скільки грам лишилось' : 'Скільки грам купив', tea.left, 'Наприклад: 50');
   stockField.input.name = 'grams';
   stockField.input.addEventListener('input', () => { dirty = true; });
@@ -1248,28 +1362,29 @@ async function editScreen(existing, once, toReview) {
 
   const review = [
     el('fieldset', { className: 'field', id: 'review-part' }, el('legend', {}, 'Оцінка з 10'),
-      choice('rating', null, Array.from({ length: 10 }, (_, i) => ({ value: i + 1, content: [String(i + 1)] })), '', 'scale')),
-    textField('review', 'Враження', 'Аромат, смак, післясмак, стан', 'textarea')];
+      choice('rating', null, RATINGS, '', 'scale')),
+    textField('review', 'Враження', 'Аромат, смак, післясмак, стан', 'textarea'), reviewDay.node];
   const photos = el('fieldset', { className: 'field' }, el('legend', {}, 'Фото'), thumbs);
   // Для нового чаю видно лише головне, решта відкривається одним дотиком
   const rest = el('div', {},
     ...(tea.once ? [] : review),
     el('fieldset', { className: 'field' }, el('legend', {}, 'Стан після чаю'),
-      choice('effect', '', EFFECTS.map((value) => ({ value, content: [value] })), 'chip', 'chips')),
+      choice('effect', '', EFFECT_OPTIONS, 'chip', 'chips')),
     el('label', { className: 'field switch' }, 'Спробувати ще',
       el('input', { type: 'checkbox', checked: tea.again, onchange: (e) => { tea.again = e.target.checked; changed(); } })),
-    ...DETAILS.map((field) => (field[0] === 'price' ? priceField.node : textField(...field))));
+    ...DETAILS.flatMap((field) => (field[0] === 'price' ? (once && !tea.price ? [] : [priceField.node])
+      : field[0] === 'shop' ? [shopField.node, once ? spentField.node : !existing && buyDay.node] : [textField(...field)])));
   const filled = tea.effect || tea.again || DETAILS.some(([key]) => tea[key]) || (!tea.once && (tea.rating != null || tea.review));
   rest.hidden = !existing && !filled;
   const more = !rest.hidden ? '' : el('button', { type: 'button', className: 'secondary wide more', onclick: () => { rest.hidden = false; more.remove(); } },
-    tea.once ? 'Ще: стан, походження, ціна' : 'Ще: відгук, походження, ціна');
+    tea.once ? 'Ще: стан, чайна, витрати' : 'Ще: відгук, ціна, магазин');
 
   show(
     el('div', { className: 'form-bar' },
       el('button', { className: 'link', onclick: cancel }, 'Скасувати'),
       el('button', { className: 'save', onclick: save }, 'Зберегти')),
     el('h1', { style: 'margin-top: 10px' }, existing ? 'Змінити запис' : once ? 'Разове чаювання' : 'Новий чай'),
-    once && el('p', { className: 'muted' }, 'Відгук збережеться, а у скриню чай не потрапить.'),
+    once && !existing && el('p', { className: 'muted' }, 'Відгук збережеться, а у скриню чай не потрапить.'),
     nameField,
     el('fieldset', { className: 'field' }, el('legend', {}, 'Тип'), typeBox),
     !tea.once && stockField.node,
@@ -1280,6 +1395,259 @@ async function editScreen(existing, once, toReview) {
   );
   drawThumbs();
   if (toReview) return () => document.getElementById('review-part').scrollIntoView();
+}
+
+/* ---------- Повторний відгук ---------- */
+
+// old: попередній відгук, який виправляємо; null, якщо чай спробували ще раз
+async function againScreen(tea, old) {
+  const draftKey = `draft:again:${tea.id}${old ? `:${tea.past.indexOf(old)}` : ''}`;
+  const saved = await getMeta(draftKey);
+  const entry = saved || (old ? { ...old } : { at: Date.now(), rating: null, effect: '', review: '', again: false });
+  let dirty = Boolean(saved);
+  const changed = () => { dirty = true; setMeta(draftKey, entry).catch(() => {}); };
+  const day = dateField('Дата відгуку', entry.at, (time) => { entry.at = time; changed(); });
+  const leave = async () => { hideToast(); await dropMeta(draftKey); back(1, `#/tea/${tea.id}`); };
+  const store = async (list, more = {}) => {
+    const before = { ...tea };
+    setReviews(tea, list);
+    Object.assign(tea, more);
+    if (!(await saveTea(tea))) { Object.assign(tea, before); return; }
+    await dropMeta(`draft:${tea.id}`); // чернетка форми має ще старий відгук
+    await leave();
+    toast(old || !list.length ? 'Збережено' : 'Новий відгук збережено, попередній в історії');
+  };
+  const others = reviewsOf(tea).filter((item) => !old || item !== old);
+  const last = reviewsOf(tea).find((item) => item.rating != null);
+  const save = () => {
+    const { rating, effect, review } = entry;
+    if (rating == null && !review.trim() && !effect) { toast('Додай оцінку або враження'); return; }
+    if (!old && rating == null && last) { toast('Обери оцінку'); return; }
+    const at = day.value();
+    if (!old && !at) { toast('Обери дату'); return; }
+    store([{ at, rating, effect, review: review.trim() }, ...others],
+      old ? {} : { again: entry.again, drunk: Math.max(tea.drunk || 0, at) });
+  };
+  show(
+    el('div', { className: 'form-bar' },
+      el('button', { className: 'link', onclick: async () => {
+        if (!dirty || await ask('Закрити без збереження? Зміни зникнуть.', 'Закрити', true)) leave();
+      } }, 'Скасувати'),
+      el('button', { className: 'save', onclick: save }, 'Зберегти')),
+    el('h1', { style: 'margin-top: 10px' }, old ? 'Попередній відгук' : 'Спробував ще раз'),
+    el('p', { className: 'muted' }, tea.name),
+    el('fieldset', { className: 'field' }, el('legend', {}, 'Оцінка з 10'), choiceRow(entry, changed, 'rating', null, RATINGS, '', 'scale'),
+      !old && last && el('p', { className: 'muted form-note' }, `Минулого разу: ${last.rating}`)),
+    el('label', { className: 'field' }, el('span', {}, 'Враження'),
+      el('textarea', { value: entry.review, name: 'again-review', placeholder: old ? 'Аромат, смак, післясмак, стан' : 'Що змінилося цього разу', oninput: (e) => { entry.review = e.target.value; changed(); } })),
+    el('fieldset', { className: 'field' }, el('legend', {}, 'Стан після чаю'), choiceRow(entry, changed, 'effect', '', EFFECT_OPTIONS, 'chip', 'chips')),
+    !old && el('label', { className: 'field switch' }, 'Спробувати ще',
+      el('input', { type: 'checkbox', checked: entry.again, onchange: (e) => { entry.again = e.target.checked; changed(); } })),
+    day.node,
+    old && el('button', { className: 'link danger field wide', onclick: async () => {
+      if (await ask('Видалити цей відгук?', 'Видалити', true)) store(others);
+    } }, 'Видалити відгук'));
+}
+
+/* ---------- Витрати й магазини ---------- */
+
+const PERIODS = [['month', 'Місяць', 1], ['half', 'Півроку', 6], ['year', 'Рік', 12], ['all', 'Весь час', 0]];
+const SHOP_SORTS = [
+  ['rating', 'Оцінка', (shop) => (shop.rating == null ? null : shop.rating.toLocaleString('uk-UA', { maximumFractionDigits: 1 }))],
+  ['visits', 'Як часто', (shop) => (shop.visits ? plural(shop.visits, 'раз', 'рази', 'разів') : null)],
+  ['spent', 'Витрати', (shop) => (shop.spent ? money(shop.spent) : null)],
+  ['price', 'Ціна', (shop) => (shop.price ? money(shop.price) : null)],
+];
+const stats = { period: 'month', offset: 0, sort: 'rating' }; // offset: на скільки місяців назад
+
+const monthStart = (ago) => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth() - ago, 1).getTime(); };
+const monthsAgo = (time) => { const now = new Date(); const d = new Date(time); return (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth(); };
+const monthName = (ago) => new Date(monthStart(ago)).toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' }).replace(/\s*р\.$/, '').replace(/^./, (c) => c.toUpperCase());
+const allBuys = () => teas.flatMap((tea) => tea.buys.map((buy) => ({ ...buy, tea }))).sort(byDate);
+const spent = (buys) => cents(buys.reduce((sum, buy) => sum + (buy.sum || 0), 0));
+function per10(buys) {
+  const known = buys.filter((buy) => buy.sum && buy.grams);
+  return known.length ? spent(known) / known.reduce((sum, buy) => sum + buy.grams, 0) * 10 : null;
+}
+
+// Магазини за покупками. За весь час рахуємо й чаї, де магазин записаний без покупки.
+function shopStats(buys, everything) {
+  const shops = new Map();
+  const add = (name, tea, buy) => {
+    if (!name) return;
+    const key = plain(name.trim());
+    if (!shops.has(key)) shops.set(key, { name: name.trim(), teas: new Set(), buys: [] });
+    shops.get(key).teas.add(tea);
+    if (buy) shops.get(key).buys.push(buy);
+  };
+  buys.forEach((buy) => add(buy.shop, buy.tea, buy));
+  if (everything) teas.forEach((tea) => add(tea.shop, tea));
+  return [...shops.values()].map((shop) => {
+    const rated = [...shop.teas].filter((tea) => tea.rating != null);
+    return { ...shop, rated: rated.length, rating: rated.length ? rated.reduce((sum, tea) => sum + tea.rating, 0) / rated.length : null,
+      visits: new Set(shop.buys.map((buy) => dayValue(buy.at))).size, spent: spent(shop.buys), price: per10(shop.buys) };
+  });
+}
+
+function shopTeas(shop) {
+  openPopup('tall', popupHead(shop.name),
+    el('div', { className: 'choose' }, ...[...shop.teas].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1)).map((tea) =>
+      el('button', { onclick: () => { closePopup(); go(`#/tea/${tea.id}`); } }, el('b', {}, tea.name),
+        el('span', {}, tea.rating != null ? `Оцінка ${tea.rating} з 10` : 'Без оцінки')))));
+}
+
+function statsScreen() {
+  const every = allBuys();
+  const [, , months] = PERIODS.find(([key]) => key === stats.period);
+  const month = stats.period === 'month';
+  const from = month ? monthStart(stats.offset) : months ? monthStart(months - 1) : 0;
+  const until = month ? monthStart(stats.offset - 1) : Infinity;
+  const buys = every.filter((buy) => buy.at >= from && buy.at < until);
+  const oldest = every.length ? monthsAgo(every[every.length - 1].at) : 0;
+  const change = (next) => { Object.assign(stats, next); refresh(); };
+  const pills = (options, key, extra = {}) => el('div', { className: 'chips pills' }, ...options.map(([value, label]) => {
+    const node = el('button', { className: 'chip', onclick: () => change({ [key]: value, ...extra }) }, label);
+    node.setAttribute('aria-pressed', stats[key] === value);
+    return node;
+  }));
+
+  const total = spent(buys);
+  const weight = buys.reduce((sum, buy) => sum + (buy.grams || 0), 0);
+  const average = per10(buys);
+  const unpriced = buys.filter((buy) => !buy.sum).length;
+
+  // Розбивка: по місяцях, а коли їх більше ніж 12, то по роках
+  const bars = [];
+  if (!month && every.length) {
+    const count = months || oldest + 1;
+    if (count <= 12) {
+      for (let ago = 0; ago < count; ago++) {
+        bars.push({ label: monthName(ago), sum: spent(buys.filter((buy) => monthsAgo(buy.at) === ago)), open: () => { scrollTo(0, 0); change({ period: 'month', offset: ago }); } });
+      }
+    } else {
+      const year = (buy) => new Date(buy.at).getFullYear();
+      for (let y = new Date().getFullYear(); y >= year(every[every.length - 1]); y--) bars.push({ label: String(y), sum: spent(buys.filter((buy) => year(buy) === y)) });
+    }
+  }
+  const most = Math.max(1, ...bars.map((bar) => bar.sum));
+
+  const [, , shopValue] = SHOP_SORTS.find(([key]) => key === stats.sort);
+  const shops = shopStats(buys, stats.period === 'all').sort((a, b) => {
+    const [x, y] = [a[stats.sort], b[stats.sort]];
+    if (!x || !y) return (y ? 1 : 0) - (x ? 1 : 0);
+    return (stats.sort === 'price' ? x - y : y - x) || b.rated - a.rated;
+  });
+  const shopNote = (shop) => [
+    stats.sort === 'rating' ? (shop.rated ? `оцінено ${countTeas(shop.rated)}` : 'оцінок немає') : shop.rating != null && `оцінка ${SHOP_SORTS[0][2](shop)}`,
+    ...SHOP_SORTS.slice(1).filter(([key]) => key !== stats.sort).map(([key, , value]) => value(shop) && value(shop) + (key === 'price' ? ' за 10\u00a0г' : '')),
+  ].filter(Boolean).join(', ');
+
+  show(
+    el('button', { className: 'link top-link', onclick: () => back(1, '#/') }, icon('back'), 'Назад'),
+    el('h1', {}, 'Витрати'),
+    pills(PERIODS, 'period', { offset: 0 }),
+    month && el('div', { className: 'month-nav' },
+      el('button', { className: 'round', 'aria-label': 'Попередній місяць', disabled: stats.offset >= oldest, onclick: () => change({ offset: stats.offset + 1 }) }, icon('prev')),
+      el('b', {}, monthName(stats.offset)),
+      el('button', { className: 'round', 'aria-label': 'Наступний місяць', disabled: !stats.offset, onclick: () => change({ offset: stats.offset - 1 }) }, icon('next'))),
+    el('section', { className: 'panel total' },
+      el('p', { className: 'num' }, money(total)),
+      el('p', { className: 'muted' }, buys.length ? [plural(buys.length, 'покупка', 'покупки', 'покупок'), weight && grams(weight), average && `у середньому ${money(average)} за 10\u00a0г`].filter(Boolean).join(', ')
+        : every.length ? 'За цей час покупок немає.' : 'Покупки з\'являться тут, коли додаси новий чай або поповниш запаси. Минулу покупку можна дописати на екрані чаю.'),
+      unpriced > 0 && el('p', { className: 'muted' }, `Без ціни: ${unpriced}. Вони не входять у суму.`)),
+    bars.length > 0 && el('section', { className: 'block' }, el('h2', {}, bars[0].open ? 'По місяцях' : 'По роках'),
+      el('ul', { className: 'bars' }, ...bars.map((bar) => {
+        const line = el('i');
+        line.style.width = `${bar.sum / most * 100}%`;
+        const content = [el('span', {}, bar.label), el('b', {}, bar.sum ? money(bar.sum) : '0'), line];
+        return el('li', {}, bar.open ? el('button', { onclick: bar.open }, ...content) : el('div', {}, ...content));
+      }))),
+    month && buys.length > 0 && el('section', { className: 'block' }, el('h2', {}, 'Покупки'),
+      el('ul', { className: 'rows' }, ...buys.map((buy) => el('li', { className: 'row' },
+        el('button', { className: 'log-item', onclick: () => go(`#/tea/${buy.tea.id}`) },
+          el('span', { className: 'log-head' }, el('b', {}, buy.tea.name), el('b', { className: 'log-value' }, buy.sum ? money(buy.sum) : 'Без ціни')),
+          el('span', {}, [dateText(buy.at), buy.grams && grams(buy.grams), buy.shop].filter(Boolean).join(', '))))))),
+    el('section', { className: 'block' }, el('h2', {}, 'Магазини й чайні'),
+      ...(shops.length ? [pills(SHOP_SORTS, 'sort'),
+        stats.sort === 'price' && el('p', { className: 'muted form-note' }, 'Середня ціна за 10\u00a0г, найдешевші вище.'),
+        el('ol', { className: 'rows' }, ...shops.map((shop, i) => el('li', { className: 'row' },
+          el('button', { className: 'log-item', onclick: () => shopTeas(shop) },
+            el('span', { className: 'log-head' }, el('b', {}, shop[stats.sort] ? `${i + 1}. ${shop.name}` : shop.name), el('b', { className: 'log-value' }, shopValue(shop) || 'Немає даних')),
+            el('span', {}, shopNote(shop))))))]
+        : [el('p', { className: 'muted form-note' }, 'Тут з\'явиться рейтинг, коли в покупках буде вказано магазин.')])));
+}
+
+/* ---------- Спільні поля ---------- */
+
+// Кнопки, з яких обирають одну; повторний дотик знімає вибір
+function choiceRow(target, onchange, key, empty, options, className, wrap) {
+  const buttons = options.map(({ value, content }) => el('button', { type: 'button', className, onclick: () => {
+    target[key] = target[key] === value ? empty : value;
+    paint();
+    onchange();
+  } }, ...content));
+  const paint = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', target[key] === options[i].value));
+  paint();
+  return el('div', { className: wrap }, ...buttons);
+}
+const RATINGS = Array.from({ length: 10 }, (_, i) => ({ value: i + 1, content: [String(i + 1)] }));
+const EFFECT_OPTIONS = EFFECTS.map((value) => ({ value, content: [value] }));
+
+// Порожнє поле дає null, незрозумілий текст дає NaN
+function parseSum(text) {
+  const clean = text.replace(/\s|грн\.?|₴/gi, '').replace(',', '.');
+  return !clean ? null : /^\d+(\.\d+)?$/.test(clean) ? Number(clean) || null : NaN;
+}
+
+// Скільки заплачено разом
+function sumField(label, value, onchange) {
+  const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', name: 'paid', placeholder: 'Сума, грн',
+    value: value == null ? '' : String(value).replace('.', ','), oninput: () => onchange && onchange(parseSum(input.value)) });
+  return { input, value: () => parseSum(input.value), node: el('label', { className: 'field' }, el('span', {}, label), input) };
+}
+
+// Ціна: сума і вага плиткою; далі йде перерахунок на 10 г
+function priceInput(price, onchange) {
+  const known = pricePer10(price);
+  let weight = 10;
+  const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', name: 'tea-sum', placeholder: 'Сума, грн',
+    value: known == null ? '' : String(known).replace('.', ','), 'aria-label': 'Ціна, сума у гривнях' });
+  const note = el('p', { className: 'muted form-note', role: 'status' });
+  const sum = () => parseSum(input.value);
+  const tiles = [10, 25, 50, 100].map((grams) => el('button', { type: 'button', className: 'chip', onclick: () => {
+    weight = grams;
+    paint();
+    if (sum()) store();
+  } }, `за ${grams}\u00a0г`));
+  const paint = () => {
+    tiles.forEach((tile, i) => tile.setAttribute('aria-pressed', [10, 25, 50, 100][i] === weight));
+    const value = sum();
+    note.textContent = value && weight !== 10 ? `Збережу як ${priceText(value, weight)}` : '';
+    note.hidden = !note.textContent;
+  };
+  const store = () => {
+    const value = sum();
+    if (!Number.isNaN(value)) onchange(value ? priceText(value, weight) : '');
+  };
+  input.addEventListener('input', () => { paint(); store(); });
+  paint();
+  return { input, bad: () => Number.isNaN(sum()),
+    paidFor: (grams) => (sum() && grams ? cents(sum() / weight * grams) : null),
+    node: el('fieldset', { className: 'field' }, el('legend', {}, 'Ціна, грн'), input, el('div', { className: 'chips doses' }, ...tiles), note) };
+}
+
+// Назва магазину і плитки з тими, де людина вже купувала
+function shopInput(label, placeholder, value, onchange = () => {}) {
+  const input = el('input', { type: 'text', value, placeholder, name: 'tea-shop', autocomplete: 'off', 'aria-label': label, oninput: () => { paint(); onchange(input.value); } });
+  const shops = knownShops().slice(0, 4).map((name) => el('button', { type: 'button', className: 'chip', onclick: () => {
+    input.value = input.value === name ? '' : name;
+    paint();
+    onchange(input.value);
+  } }, name));
+  const paint = () => shops.forEach((chip) => chip.setAttribute('aria-pressed', chip.textContent === input.value));
+  paint();
+  return { input, value: () => shopName(input.value),
+    node: el('fieldset', { className: 'field' }, el('legend', {}, label), input, shops.length > 0 && el('div', { className: 'chips shops' }, ...shops)) };
 }
 
 /* ---------- Свій тип чаю ---------- */
@@ -1386,6 +1754,11 @@ function readBackup(text) {
       brewed: Number(t.brewed) || null,
       once: Boolean(t.once),
       out: Boolean(t.out),
+      tasted: Number(t.tasted) || null,
+      past: (Array.isArray(t.past) ? t.past : []).map((old) => ({ at: Number(old.at) || null, rating: Number.isFinite(old.rating) ? old.rating : null,
+        effect: EFFECTS.includes(old.effect) ? old.effect : '', review: String(old.review || '') })),
+      buys: (Array.isArray(t.buys) ? t.buys : []).filter((buy) => Number(buy.at)).map((buy) => ({ at: Number(buy.at),
+        grams: Number.isFinite(buy.grams) ? buy.grams : null, sum: Number.isFinite(buy.sum) ? buy.sum : null, shop: String(buy.shop || '') })),
       left: Number.isFinite(t.left) ? t.left : null,
       bought: Number.isFinite(t.bought) ? t.bought : null,
       dose: Number.isFinite(t.dose) ? t.dose : null,
@@ -1487,7 +1860,7 @@ async function draw() {
   const tab = { '': '#/', teas: '#/teas' }[screen || ''];
   current = null; // прокручування під час заміни екрана не запам'ятовуємо
   closePopup();
-  tabs.hidden = ['new', 'once', 'edit', 'timer', 'grams'].includes(screen);
+  tabs.hidden = ['new', 'once', 'edit', 'again', 'timer', 'grams'].includes(screen);
   for (const button of tabs.querySelectorAll('[data-tab]')) {
     if (button.dataset.tab === tab) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
@@ -1495,7 +1868,9 @@ async function draw() {
   setMood(screen === 'tea' || screen === 'timer' ? tea : null);
   let settle;
   if (screen === 'new' || screen === 'once') await editScreen(null, screen === 'once');
-  else if (screen === 'edit' && tea) settle = await editScreen(tea, false, part === 'review');
+  else if (screen === 'edit' && tea) settle = await editScreen(tea, tea.once, part === 'review');
+  else if (screen === 'again' && tea) await againScreen(tea, part ? tea.past[part] : null);
+  else if (screen === 'stats') statsScreen();
   else if (screen === 'tea' && tea) await teaScreen(tea);
   else if (screen === 'timer' && tea) await timerScreen(tea);
   else if (screen === 'backup') await backupScreen();
@@ -1516,6 +1891,7 @@ async function refresh() {
   const [, screen, id] = location.hash.split('/');
   if (screen === 'tea') await teaScreen(teas.find((t) => t.id === id));
   else if (screen === 'teas') listScreen();
+  else if (screen === 'stats') statsScreen();
   else if (!screen) chestScreen();
   scrollTo(0, y);
   coverHead();
