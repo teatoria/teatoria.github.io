@@ -195,3 +195,47 @@ body[data-mood] .level::before { background: var(--tacc); }
 ::view-transition-old(tabs) { display: none; }
 ::view-transition-new(tabs) { animation: none; }
 .link.danger { color: var(--danger); }
+
+/* Чайна поличка: --w ширина місця для баночки, --h її висота, полиця починається трохи вище дна баночки */
+.view-switch { flex: none; display: flex; margin-left: 4px; }
+.view-switch button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; color: var(--muted); }
+.view-switch [aria-pressed=true] { background: color-mix(in srgb, var(--jade) 14%, transparent); color: var(--jade); }
+.block-head:has(.view-switch) { align-items: center; } .block-head:has(.view-switch) h2 { margin-right: auto; }
+.shelves { --w: clamp(72px, calc((100vw - 64px) / 4), 96px); --h: calc(var(--w) * 1.1); display: flex; flex-wrap: wrap; gap: 26px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+.tier { position: relative; flex: 1 1 calc(var(--w) * var(--n) + 8px); min-width: 0; max-width: 100%; }
+.tier.long { --w: clamp(68px, calc((100vw - 40px) / 4.45), 96px); }
+.tier h3 { margin: 0; font-size: 15px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.tier, .shelves.one { --h: calc(var(--w) * 1.1); }
+.shelves ul { display: flex; margin: 0; padding: 0 4px; list-style: none; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.shelves ul::-webkit-scrollbar { display: none; }
+.tier li { flex: 0 0 var(--w); scroll-snap-align: start; }
+.tier { background: none; isolation: isolate; }
+.tier::before, .shelves.one li::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; height: 40px; border-radius: 3px; background: url(polytsia.webp) 0 0 / auto 26px repeat-x, linear-gradient(rgb(10 14 12 / .34), transparent) 0 26px / 100% 14px no-repeat; }
+.tier::before { top: calc(1.5 * 15px + var(--h) * .82); }
+.jar { display: block; width: 100%; padding: 0 0 4px; text-align: center; }
+.jar-art { display: block; width: var(--w); height: var(--h); margin: 0 0 20px; background-size: 300% 300%; transition: transform .45s var(--ease); }
+.jar:active { transform: none; } .jar:active .jar-art { transform: translateY(-5px); }
+.jar b { padding: 0 5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
+.jar span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shelves.one { --w: calc((min(100vw, 660px) - 32px) / 3); gap: 26px 0; isolation: isolate; }
+.shelves.one li { position: relative; flex: 0 0 33.333%; } .shelves.one li::before { top: calc(var(--h) * .82); border-radius: 0; }
+.shelves.one li:last-child:nth-child(3n+1)::before { right: -200%; } .shelves.one li:last-child:nth-child(3n+2)::before { right: -100%; }
+.shelves.one li:nth-child(3n+2)::before { background-position-x: calc(var(--w) * -1), 0; } .shelves.one li:nth-child(3n)::before { background-position-x: calc(var(--w) * -2), 0; }
+.shelves.one .jar b { font-size: 15px; } .shelves.one .jar span { font-size: 15px; }
+@media (max-width: 389px) { .block-head:has(.view-switch) { flex-wrap: wrap; } .block-head:has(.view-switch) .link { order: 3; flex-basis: 100%; text-align: left; } }
+
+/* Чайна манія, битва магазинів */
+.tile { border: 0; transition: transform .45s var(--ease); } .rival, .others summary { border-color: transparent; }
+.tile b, .rival b { font-weight: 480; letter-spacing: -.01em; } .tile.bare span, .others summary, .crown { font-weight: 560; }
+.switches .switch { font-weight: 480; }
+.wheel-box .num { font-weight: 400; }
+.crown { color: var(--seal); } .rival.best { border-color: color-mix(in srgb, var(--seal) 60%, transparent); box-shadow: none; }
+@media (max-width: 374px) { #tabs [data-tab] { font-size: 12px; letter-spacing: -.015em; white-space: nowrap; } }
+
+/* Занурення в баночку */
+.dive { position: fixed; inset: 0; z-index: 60; overflow: hidden; contain: strict; }
+.dive i { position: absolute; will-change: transform, opacity; }
+.dive-veil { inset: 0; background: color-mix(in srgb, var(--tone) 14%, #0b0806); opacity: 0; }
+.dive-jar { -webkit-mask-image: linear-gradient(90deg, #000 89%, transparent 99%); mask-image: linear-gradient(90deg, #000 89%, transparent 99%); background-size: 300% 300%; background-repeat: no-repeat; }
+.dive-tea { border-radius: 50%; background-image: radial-gradient(closest-side, transparent 38%, rgb(12 7 4 / .5) 66%, rgb(12 7 4 / .92) 90%, #0c0704), url(lystia.webp); background-size: 100% 100%, 62% 62%; background-position: 50% 50%; background-blend-mode: normal, multiply; }
+.block-head:has(.view-switch) { gap: 8px; } .block-head:has(.view-switch) .link { font-size: 15px; }
