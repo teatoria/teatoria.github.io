@@ -239,3 +239,35 @@ body[data-mood] .level::before { background: var(--tacc); }
 .dive-jar { -webkit-mask-image: linear-gradient(90deg, #000 89%, transparent 99%); mask-image: linear-gradient(90deg, #000 89%, transparent 99%); background-size: 300% 300%; background-repeat: no-repeat; }
 .dive-tea { border-radius: 50%; background-image: radial-gradient(closest-side, transparent 38%, rgb(12 7 4 / .5) 66%, rgb(12 7 4 / .92) 90%, #0c0704), url(lystia.webp); background-size: 100% 100%, 62% 62%; background-position: 50% 50%; background-blend-mode: normal, multiply; }
 .block-head:has(.view-switch) { gap: 8px; } .block-head:has(.view-switch) .link { font-size: 15px; }
+
+/* Чайна манія: графіки або список на краєвиді */
+#view:has(> .mania-scene) { position: relative; isolation: isolate; }
+.mania-scene { position: absolute; z-index: -1; top: 0; left: 50%; width: 100vw; height: 470px; margin-left: -50vw; overflow: hidden; animation: none !important; pointer-events: none; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.mania-scene:has(+ .metric-title) { height: 250px; -webkit-mask-image: linear-gradient(#000 45%, transparent 96%); mask-image: linear-gradient(#000 45%, transparent 96%); }
+.mania-scene.still { position: fixed; left: 0; width: 100%; height: 100vh; height: 100lvh; margin: 0; -webkit-mask-image: none; mask-image: none; }
+.mania-scene .scene { position: absolute; inset: 0; } .mania-scene .scene img { object-position: 50% 12%; } .mania-scene:has(+ .metric-title) img { object-position: 50% 34%; }
+.mania-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 24 22 / .34), rgb(8 24 22 / .44) 190px, rgb(8 24 22 / .28) 300px); }
+.mania-scene.still::after { background: linear-gradient(rgb(8 24 22 / .34), rgb(8 24 22 / .44) 190px, rgb(8 24 22 / .5)); }
+.mania-head { color: #fff; text-shadow: 0 1px 14px rgb(6 20 18 / .6); } .mania-head .link { color: #fff; } .mania-head h1 { font-size: 40px; }
+.mania-title { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 66px; } .mania-title h1 { margin: 0; } .mania-head > p { margin: 4px 0 18px; color: rgb(255 255 255 / .9); }
+.mania-title .view-switch { padding: 3px; border-radius: 18px; background: rgb(8 20 18 / .5); } .mania-title .view-switch button { color: rgb(255 255 255 / .86); } .mania-title .view-switch [aria-pressed=true] { background: #fff; color: #17302a; }
+.metric-title h1 { margin: 62px 0 12px; } .metric-title .chip { text-shadow: none; color: #fff; border-color: transparent; background: rgb(8 20 18 / .5); } .metric-title .chip[aria-pressed=true] { background: #fff; color: #17302a; } .metric-title { margin-bottom: 22px; }
+.metric-group { margin: 28px 0 12px; } .mania-scene.still ~ .metric-group { color: #fff; text-shadow: 0 1px 12px rgb(6 20 18 / .7); }
+.metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .metric-list { display: grid; gap: 10px; }
+.metric-card, .metric-line { position: relative; display: flex; overflow: hidden; width: 100%; min-width: 0; border-radius: 24px; background: var(--raised); color: var(--ink); text-align: left; box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 8px 22px rgb(0 0 0 / .16); }
+.metric-card { flex-direction: column; min-height: 172px; padding: 14px; background: color-mix(in srgb, var(--raised) 94%, transparent); } .metric-card.main { gap: 14px; min-height: 0; padding: 16px; }
+.metric-head { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; } .metric-glyph, .metric-go { display: grid; place-items: center; flex: none; border-radius: 50%; }
+.metric-glyph { width: 34px; height: 34px; color: var(--jade); background: color-mix(in srgb, var(--jade) 16%, transparent); } .metric-glyph .icon { width: 20px; height: 20px; } .metric-card:not(.main) .metric-glyph { display: none; }
+.metric-go { width: 30px; height: 30px; margin-left: auto; background: var(--jade); color: var(--on-jade); } .metric-go .icon { width: 17px; height: 17px; stroke-width: 2; }
+.metric-name { min-width: 0; font-size: 15px; font-weight: 560; line-height: 1.2; } .main .metric-name { font-size: 17px; }
+.metric-words { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin-top: auto; } .metric-words b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 21px; font-weight: 480 !important; line-height: 1.18; letter-spacing: -.01em; }
+.metric-words small, .metric-nums small { font-size: 14px; line-height: 1.3; color: var(--muted); }
+.metric-nums { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; } .metric-nums b { display: block; font-size: 32px; font-weight: 380 !important; line-height: 1.1; }
+.metric-line { align-items: center; gap: 16px; min-height: 92px; padding: 12px 14px 12px 112px; } .metric-line .metric-words { margin: 0; } .metric-line .metric-name { color: var(--muted); }
+.metric-pic { position: absolute; inset: 0 auto 0 0; display: grid; place-items: center; width: 96px; } .metric-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; } .metric-pic .metric-glyph { position: relative; width: 42px; height: 42px; color: #fff; background: rgb(10 16 14 / .55); }
+.metric-line.empty .metric-pic img { filter: saturate(.3) brightness(.85); }
+.spark { flex: none; width: 100%; height: 44px; margin: 12px 0 10px; fill: var(--jade); } .spark .dim { opacity: .45; } .main .spark { height: 64px; margin: 0; } .line-chart { overflow: visible; } .line-chart polyline { fill: none; stroke: var(--jade); stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
+.spark.ring { width: 56px; height: 56px; margin: 6px 0 4px; fill: none; } .spark.ring circle { stroke-width: 17; } .main .spark.ring { width: 84px; height: 84px; } .spark.vessel-chart { width: auto; height: 58px; margin: 4px auto 4px 0; object-fit: contain; } .main .spark.vessel-chart { height: 96px; }
+.spark.ghost { opacity: .22; filter: grayscale(1); } .ghost circle, .ghost rect { fill: var(--muted); } .ring.ghost circle { fill: none; stroke: var(--muted); }
+@media (max-width: 374px) { .mania-head h1 { font-size: 32px; } .metric-card:not(.main) { padding: 12px; } .metric-nums b { font-size: 27px; } .metric-nums small { font-size: 13px; } .metric-line { gap: 10px; padding-left: 92px; } .metric-pic { width: 80px; } }
+.metric-card:not(.main) .year { margin: 14px 0 12px; } .spark rect[style] { stroke: color-mix(in srgb, var(--ink) 34%, transparent); stroke-width: .6; }

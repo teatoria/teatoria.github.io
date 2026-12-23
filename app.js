@@ -95,11 +95,13 @@ const setMeta = (key, value) => transact('meta', 'readwrite', (s) => s.put(value
 const dropMeta = (key) => transact('meta', 'readwrite', (s) => s.delete(key));
 
 // Запаси. once: разове чаювання, чаю немає у скрині. out: закінчився.
+// old: чай, випитий колись раніше, перенесений з давніх нотаток; у скрині його теж немає.
+// earlier: скільки разів пили до початку записів. Дат немає, тому в календар ці чаювання не йдуть.
 // left: скільки грам лишилось (null, якщо не вказано). bought: скільки було після купівлі.
 // dose: остання порція. brewed: коли її списано.
 // sips: чаювання [{ at, grams, day }], новіші вище; day: відома лише дата, без години.
 // buys: покупки [{ at, grams, sum, shop }], новіші вище. Для чаювання в закладі grams дорівнює null.
-const STOCK = { once: false, out: false, left: null, bought: null, dose: null, drunk: null, brewed: null, sips: null, buys: [] };
+const STOCK = { once: false, old: false, earlier: 0, out: false, left: null, bought: null, dose: null, drunk: null, brewed: null, sips: null, buys: [] };
 
 function guessType(name) {
   const words = ` ${name.toLowerCase().replace(/[^a-zа-яіїєґ]+/g, ' ')} `;
@@ -162,6 +164,9 @@ async function loadTeas() {
 }
 
 const inChest = (tea) => !tea.once;
+// Чаювання в чайній чи в гостях: є місце й рахунок, а не покупка
+const visited = (tea) => tea.once && !tea.old;
+const timesOf = (tea) => tea.earlier + tea.sips.length;
 const available = (tea) => !tea.once && !tea.out;
 const reviewed = (tea) => Boolean(tea.review.trim() || tea.rating != null || tea.effect);
 // Нагадуємо про спогад лише тоді, коли чай уже пили
@@ -585,6 +590,13 @@ function readGrams(input) {
   return value;
 }
 
+// Кількість чаювань: null, якщо порожньо, NaN, якщо це не ціле число
+const readTimes = (text) => { const value = text.trim(); return !value ? null : /^\d{1,4}$/.test(value) ? Number(value) : NaN; };
+function timesField(label, value, oninput = () => {}) {
+  const input = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', name: 'times', value: value == null ? '' : String(value), placeholder: 'Наприклад: 40', oninput });
+  return { input, node: el('label', { className: 'field' }, el('span', {}, label), input) };
+}
+
 // Порція, яку пропонуємо: остання для цього чаю, інакше остання взагалі, але не більша за залишок
 function portion(tea) {
   let dose = tea.dose;
@@ -678,7 +690,7 @@ function askRefill(tea) {
     const before = { ...stockOf(tea), price: tea.price, shop: tea.shop };
     const paid = price.paidFor(bought);
     const rest = tea.out || tea.once ? 0 : tea.left;
-    tea.once = false;
+    tea.once = tea.old = false;
     tea.out = false;
     tea.left = bought ? Math.round(((rest || 0) + bought) * 10) / 10 : rest || null;
     tea.bought = tea.left;
@@ -712,7 +724,7 @@ function askRefill(tea) {
 // Одна покупка: дописати минулу (index null) або виправити записану. Залишок у скрині не змінюється.
 function askBuy(tea, index = null) {
   const buy = index == null ? { at: Date.now(), grams: null, sum: null, shop: tea.shop } : tea.buys[index];
-  const visit = index == null ? tea.once : tea.once && !buy.grams;
+  const visit = visited(tea) && (index == null || !buy.grams);
   const day = dateField(visit ? 'Коли пив' : 'Коли купив', buy.at);
   const amount = gramsField('Скільки грам', buy.grams, 'Наприклад: 50');
   const paid = sumField('Скільки заплатив разом', buy.sum);
@@ -762,13 +774,35 @@ function askLeft(tea) {
   input.focus();
 }
 
+// Скільки разів чай пили за життя. Записані тут чаювання входять у це число, наступне додасть ще одне.
+function askTimes(tea) {
+  const recorded = tea.sips.length;
+  const { input, node } = timesField('Скільки разів пив за життя', timesOf(tea) || null);
+  const save = async () => {
+    const value = readTimes(input.value);
+    if (Number.isNaN(value)) { toast('Впиши ціле число, наприклад 40'); input.focus(); return; }
+    if (value != null && value < recorded) { toast(`Тут уже записано ${countSips(recorded)}, менше вписати не можна`); input.focus(); return; }
+    const before = tea.earlier;
+    tea.earlier = value == null ? 0 : value - recorded;
+    if (!(await saveTea(tea))) { tea.earlier = before; return; }
+    closePopup();
+    refresh();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+  openPopup('', popupHead(tea.name), node,
+    el('p', { className: 'muted form-note' }, `Можна приблизно. Наступне заварювання додасть ще одне.${recorded ? ` З них уже записано тут: ${recorded}.` : ''}`),
+    el('div', { className: 'stack' }, el('button', { className: 'primary', onclick: save }, 'Зберегти')));
+  input.focus();
+}
+
 function addMenu() {
   const option = (name, title, text, onclick) => el('button', { className: 'option', onclick }, icon(name), el('span', {}, el('b', {}, title), text));
   openPopup('', popupHead('Що додати?'),
     el('div', { className: 'options' },
       option('bag', 'Новий чай', 'Купив уперше, кладу у скриню', () => { closePopup(); go('#/new'); }),
       option('again', 'Поповнив запаси', 'Докупив чай, який уже записаний', chooseRefill),
-      option('cup', 'Разове чаювання', 'Лише спогад, у скриню не потрапить', () => { closePopup(); go('#/once'); })));
+      option('cup', 'Разове чаювання', 'Лише спогад, у скриню не потрапить', () => { closePopup(); go('#/once'); }),
+      option('leaf', 'Старий спогад', 'Чай, який пив колись раніше', () => { closePopup(); go('#/old'); })));
 }
 
 function chooseRefill() {
@@ -787,7 +821,7 @@ function chooseRefill() {
     list);
 }
 
-const stockText = (tea) => (tea.once ? 'Разове чаювання' : tea.out ? 'Закінчився' : tea.left != null ? `Лишилось ${grams(tea.left)}` : 'Грами не вказано');
+const stockText = (tea) => (tea.once && tea.old ? 'Старий спогад' : tea.once ? 'Разове чаювання' : tea.out ? 'Закінчився' : tea.left != null ? `Лишилось ${grams(tea.left)}` : 'Грами не вказано');
 
 /* ---------- Таймер проливів ---------- */
 
@@ -944,7 +978,7 @@ function teaCard(tea) {
   tea.again && el('span', { className: 'again-mark', role: 'img', 'aria-label': 'Спробувати ще' }, icon('again')),
   el('span', { className: 'card-text' },
     el('span', { className: 'card-name' }, tea.name),
-    el('span', { className: 'card-kind' }, [tea.type, tea.once && 'разове чаювання'].filter(Boolean).join(', ')),
+    el('span', { className: 'card-kind' }, [tea.type, tea.once && (tea.old ? 'старий спогад' : 'разове чаювання')].filter(Boolean).join(', ')),
     tea.tasted && el('span', { className: 'card-kind' }, dateText(tea.tasted, 'short')))), tea.type);
 }
 
@@ -1346,8 +1380,10 @@ async function teaScreen(tea) {
   const share = tea.left && tea.bought ? tea.left / tea.bought : 0;
   const bar = el('i', { className: 'level' });
   bar.style.setProperty('--w', `${share * 100}%`);
+  const times = el('button', { className: 'stock-line times', onclick: () => askTimes(tea) },
+    el('span', {}, 'Скільки разів пив'), el('b', {}, timesOf(tea) ? String(timesOf(tea)) : 'Вказати'));
   const stock = tea.once
-    ? el('div', { className: 'stock' }, el('p', {}, 'Разове чаювання, у скрині немає'),
+    ? el('div', { className: 'stock' }, el('p', {}, tea.old ? 'Старий спогад, у скрині немає' : 'Разове чаювання, у скрині немає'), times,
       el('div', { className: 'pair' }, el('button', { className: 'secondary', onclick: () => askRefill(tea) }, 'Купив цей чай'),
         el('button', { className: 'secondary', onclick: () => go(`#/timer/${tea.id}`) }, 'Таймер')))
     : el('div', { className: 'stock' },
@@ -1355,6 +1391,7 @@ async function teaScreen(tea) {
         el('span', {}, tea.out ? 'Закінчився' : tea.left != null ? 'Лишилось у скрині' : 'Запас у скрині'),
         el('b', {}, tea.out ? '0 г' : tea.left != null ? grams(tea.left) : 'Вказати грами')),
       tea.left != null && !tea.out && bar,
+      times,
       el('p', { className: 'muted' }, lastDrunk(tea)),
       ...(tea.out ? [el('button', { className: 'primary wide', onclick: () => askRefill(tea) }, 'Поповнити запаси')]
         : [el('button', { className: 'primary wide', onclick: () => brew(tea) }, brewLabel(tea)),
@@ -1405,7 +1442,7 @@ async function teaScreen(tea) {
         } }, icon('leaf'), tea.effect)),
       reviewed(tea) && el('p', { className: 'review-date' }, tea.tasted ? `Спогад від ${dateText(tea.tasted)}` : 'Спогад без дати'),
       tea.review && el('p', { className: 'review' }, tea.review),
-      reviewed(tea) && el('button', { className: 'secondary wide try-again', onclick: () => go(`#/again/${tea.id}`) }, 'Спробував ще раз'),
+      reviewed(tea) && el('button', { className: 'secondary wide try-again', onclick: () => go(`#/again/${tea.id}`) }, 'Додати новий спогад'),
       !reviewed(tea) && !tea.drunk && el('button', { className: 'secondary wide try-again', onclick: () => go(`#/edit/${tea.id}/review`) }, 'Додати спогад'),
       tea.past.length > 0 && el('section', { className: 'log' }, el('h2', {}, 'Попередні спогади'),
         el('ul', { className: 'rows' }, ...tea.past.map((old, i) => el('li', { className: 'row' },
@@ -1419,31 +1456,33 @@ async function teaScreen(tea) {
         el('button', { className: 'link', onclick: () => askTip(tea) }, 'Додати примітку')),
       relatives(tea).length > 0 && el('button', { className: 'secondary wide try-again', onclick: () => go(`#/battle/${tea.family}`) }, `Порівняти з такими ж: ${relatives(tea).length}`),
       details.length > 0 && el('dl', { className: 'facts' }, ...details.map(([key, label]) =>
-        el('div', {}, el('dt', {}, key === 'shop' && tea.once ? 'Де пив' : label), el('dd', {}, tea[key])))),
-      el('section', { className: 'log' }, el('h2', {}, tea.once ? 'Витрати' : 'Покупки'),
+        el('div', {}, el('dt', {}, key === 'shop' && visited(tea) ? 'Де пив' : label), el('dd', {}, tea[key])))),
+      el('section', { className: 'log' }, el('h2', {}, visited(tea) ? 'Витрати' : 'Покупки'),
         tea.buys.length > 0 && el('ul', { className: 'rows' }, ...tea.buys.map((buy, i) => el('li', { className: 'row' },
           el('button', { className: 'log-item', onclick: () => askBuy(tea, i) },
             el('span', { className: 'log-head' }, el('b', {}, dateText(buy.at)), el('b', { className: 'log-value' }, buy.sum ? money(buy.sum) : 'Без ціни')),
             el('span', {}, [buy.grams && grams(buy.grams), buy.shop].filter(Boolean).join(', ')))))),
-        el('button', { className: 'link', onclick: () => askBuy(tea) }, tea.once ? 'Дописати чаювання' : 'Дописати покупку'))), tea.type));
+        el('button', { className: 'link', onclick: () => askBuy(tea) }, visited(tea) ? 'Дописати чаювання' : 'Дописати покупку'))), tea.type));
 
   const photo = view.querySelector('.slides img');
   if (photo) await Promise.race([photo.decode().catch(() => {}), new Promise((done) => setTimeout(done, 250))]);
 }
 
-async function editScreen(existing, once, toReview) {
-  const draftKey = `draft:${existing ? existing.id : once ? 'once' : 'new'}`;
+// old: старий спогад. Дата в ньому необов'язкова, тому сьогоднішню не підставляємо.
+async function editScreen(existing, once, toReview, old = false) {
+  const visit = once && !old;
+  const draftKey = `draft:${existing ? existing.id : old ? 'old' : once ? 'once' : 'new'}`;
   const saved = await getMeta(draftKey);
   // Запаси в чернетці могли застаріти, якщо чай за цей час заварювали
-  const tea = saved ? { ...STOCK, ...saved, ...(existing ? stockOf(existing) : { once }) } : (existing ? { ...existing, photos: [...existing.photos] } : {
-    id: crypto.randomUUID(), created: Date.now(), ...STOCK, once, type: '', rating: null, effect: '', again: false, photos: [],
+  const tea = saved ? { ...STOCK, ...saved, ...(existing ? stockOf(existing) : { once, old }) } : (existing ? { ...existing, photos: [...existing.photos] } : {
+    id: crypto.randomUUID(), created: Date.now(), ...STOCK, once, old, type: '', rating: null, effect: '', again: false, photos: [],
     ...Object.fromEntries(TEXT_FIELDS.map((key) => [key, ''])),
   });
   upgrade(tea);
-  if (!saved && !reviewed(tea)) tea.tasted = Date.now(); // дата майбутнього спогаду
+  if (!saved && !old && !reviewed(tea)) tea.tasted = Date.now(); // дата майбутнього спогаду
   // Перша покупка нового чаю або чаювання в закладі: сума і дата живуть у чернетці, у запис ідуть як buys
-  const visitAt = existing && once ? tea.buys.findIndex((buy) => !buy.grams) : -1;
-  const deal = { sum: visitAt >= 0 ? tea.buys[visitAt].sum : null, at: Date.now(), ...tea.deal };
+  const visitAt = existing && visit ? tea.buys.findIndex((buy) => !buy.grams) : -1;
+  const deal = { sum: visitAt >= 0 ? tea.buys[visitAt].sum : null, at: Date.now(), times: 1, ...tea.deal };
   let dirty = Boolean(saved);
   let typeChosen = Boolean(tea.type); // обраний тип назва вже не змінює
   let closed = false;
@@ -1471,23 +1510,26 @@ async function editScreen(existing, once, toReview) {
   const save = async (next) => {
     tea.name = tea.name.trim();
     if (!tea.name) { toast('Напиши назву чаю'); nameInput.focus(); return; }
-    if (tea.once && !reviewed(tea)) { toast('Для разового чаювання додай оцінку або спогад'); return; }
+    if (tea.once && !reviewed(tea)) { toast(old ? 'Додай оцінку або враження' : 'Для разового чаювання додай оцінку або спогад'); return; }
     if (priceField.bad()) { toast('У ціні впиши лише суму цифрами'); priceField.input.focus(); return; }
     if (!tea.once) {
       const amount = readGrams(stockField.input);
       if (amount === undefined) return;
       if (amount !== tea.left) setLeft(tea, amount);
     }
+    if (timesInput && !(readTimes(timesInput.input.value) > 0)) { toast('Впиши, скільки разів пив, хоча б 1'); timesInput.input.focus(); return; }
     if (!existing) Object.assign(chest, { type: '', noReview: false });
     if (spentField && Number.isNaN(spentField.value())) { toast('Впиши лише суму цифрами'); spentField.input.focus(); return; }
     if (!reviewed(tea)) tea.tasted = null;
-    else tea.tasted = reviewDay.value() || (existing && reviewed(existing) ? null : Date.now());
+    else tea.tasted = reviewDay.value() || (old || (existing && reviewed(existing)) ? null : Date.now());
     setReviews(tea, reviewsOf(tea));
-    if (reviewed(tea) && !(existing && reviewed(existing))) {
+    if (reviewed(tea) && !(existing && reviewed(existing)) && !(old && !tea.tasted)) {
       const at = tea.tasted || Date.now();
       tea.drunk = Math.max(tea.drunk || 0, at);
       sipFromReview(tea, at);
     }
+    // Чаювання з відомою датою вже записане, решта лишається без дат
+    if (timesInput) tea.earlier = Math.max(0, readTimes(timesInput.input.value) - tea.sips.length);
     storeDeal();
     delete tea.deal;
     if (!(await saveTea(tea))) return;
@@ -1507,12 +1549,14 @@ async function editScreen(existing, once, toReview) {
       return;
     }
     await finish(() => (existing ? back(1, `#/tea/${tea.id}`) : switchTo(`#/tea/${tea.id}`)));
-    toast('Збережено');
+    if (old && !existing) toast('Спогад збережено', 'Додати ще', () => go('#/old'));
+    else toast('Збережено');
   };
   // Переносить ціну, суму й магазин у покупки
   const storeDeal = () => {
     tea.shop = shopName(tea.shop);
-    if (once) {
+    if (old && !existing) return; // дати покупки ніхто не знає, тож лишаються тільки ціна й магазин у записі
+    if (visit) {
       const sum = spentField.value();
       if (visitAt >= 0) setBuys(tea, tea.buys.map((buy, i) => (i === visitAt ? { ...buy, sum, shop: tea.shop } : buy)));
       else if (sum || (!existing && tea.shop)) setBuys(tea, [{ at: tea.tasted || Date.now(), grams: null, sum, shop: tea.shop }, ...tea.buys]);
@@ -1581,10 +1625,11 @@ async function editScreen(existing, once, toReview) {
   });
   paintType();
 
-  const reviewDay = dateField('Дата спогаду', tea.tasted, (time) => { tea.tasted = time; changed(); });
+  const timesInput = old && !existing ? timesField('Скільки разів пив, можна приблизно', deal.times, (e) => { deal.times = e.target.value; changed(); }) : null;
+  const reviewDay = dateField(old ? 'Коли пив, якщо пам\'ятаєш' : 'Дата спогаду', tea.tasted, (time) => { tea.tasted = time; changed(); });
   const buyDay = dateField('Дата покупки', deal.at, (time) => { deal.at = time; changed(); });
-  const spentField = once ? sumField('Скільки заплатив, грн', deal.sum, (sum) => { deal.sum = sum; changed(); }) : null;
-  const shopField = shopInput(once ? 'Де пив' : 'Де куплено', once ? 'Назва чайної' : 'Назва магазину', tea.shop, (name) => { tea.shop = name; changed(); });
+  const spentField = visit ? sumField('Скільки заплатив, грн', deal.sum, (sum) => { deal.sum = sum; changed(); }) : null;
+  const shopField = shopInput(visit ? 'Де пив' : 'Де куплено', visit ? 'Назва чайної' : 'Назва магазину', tea.shop, (name) => { tea.shop = name; changed(); });
 
   const stockField = gramsField(existing ? 'Скільки грам лишилось' : 'Скільки грам купив', tea.left, 'Наприклад: 50');
   stockField.input.name = 'grams';
@@ -1608,7 +1653,7 @@ async function editScreen(existing, once, toReview) {
   const review = [
     el('fieldset', { className: 'field', id: 'review-part' }, el('legend', {}, 'Оцінка з 10'),
       choice('rating', null, RATINGS, '', 'scale')),
-    textField('review', 'Враження', 'Аромат, смак, післясмак, стан', 'textarea'), reviewDay.node];
+    textField('review', 'Враження', 'Аромат, смак, післясмак, стан', 'textarea'), reviewDay.node, ...(timesInput ? [timesInput.node] : [])];
   const photos = el('fieldset', { className: 'field' }, el('legend', {}, 'Фото'), thumbs);
   const mood = [
     el('fieldset', { className: 'field' }, el('legend', {}, 'Стан після чаю'),
@@ -1629,19 +1674,19 @@ async function editScreen(existing, once, toReview) {
   const rest = el('div', {},
     ...(purchase || tea.once ? [] : review),
     ...(purchase ? [] : mood),
-    ...DETAILS.filter(([key]) => !purchase || !['price', 'shop'].includes(key)).flatMap((field) => (field[0] === 'price' ? (once && !tea.price ? [] : [priceField.node])
-      : field[0] === 'shop' ? [shopField.node, once && spentField.node] : field[0] === 'brewing' ? [tipsField(tea.brewing, (text) => { tea.brewing = text; changed(); })] : [textField(...field)])));
+    ...DETAILS.filter(([key]) => !purchase || !['price', 'shop'].includes(key)).flatMap((field) => (field[0] === 'price' ? (visit && !tea.price ? [] : [priceField.node])
+      : field[0] === 'shop' ? [shopField.node, visit && spentField.node] : field[0] === 'brewing' ? [tipsField(tea.brewing, (text) => { tea.brewing = text; changed(); })] : [textField(...field)])));
   const filled = DETAILS.some(([key]) => tea[key] && (once || !['price', 'shop'].includes(key))) || (once && (tea.effect || tea.again));
   rest.hidden = !existing && !filled;
   const more = !rest.hidden ? '' : el('button', { type: 'button', className: 'secondary wide more', onclick: () => { rest.hidden = false; more.remove(); } },
-    tea.once ? 'Ще: стан, чайна, витрати' : 'Ще: походження, рік, заварювання');
+    old ? 'Ще: стан, походження, ціна' : tea.once ? 'Ще: стан, чайна, витрати' : 'Ще: походження, рік, заварювання');
 
   show(
     el('div', { className: 'form-bar' },
       el('button', { className: 'link', onclick: cancel }, 'Скасувати'),
       el('button', { className: 'save', onclick: () => save() }, 'Зберегти')),
-    el('h1', { style: 'margin-top: 10px' }, existing ? 'Змінити запис' : once ? 'Разове чаювання' : 'Новий чай'),
-    once && !existing && el('p', { className: 'muted' }, 'Спогад збережеться, а у скриню чай не потрапить.'),
+    el('h1', { style: 'margin-top: 10px' }, existing ? 'Змінити запис' : old ? 'Старий спогад' : once ? 'Разове чаювання' : 'Новий чай'),
+    once && !existing && el('p', { className: 'muted' }, old ? 'Для чаїв, які пив раніше. У скриню чай не потрапить, а без дати не буде і в календарі.' : 'Спогад збережеться, а у скриню чай не потрапить.'),
     nameField,
     el('fieldset', { className: 'field' }, el('legend', {}, 'Тип'), typeBox),
     !tea.once && stockField.node,
@@ -1748,7 +1793,7 @@ async function againScreen(tea, old) {
         if (!dirty || await ask('Закрити без збереження? Зміни зникнуть.', 'Закрити', true)) leave();
       } }, 'Скасувати'),
       el('button', { className: 'save', onclick: save }, 'Зберегти')),
-    el('h1', { style: 'margin-top: 10px' }, old ? 'Попередній спогад' : 'Спробував ще раз'),
+    el('h1', { style: 'margin-top: 10px' }, old ? 'Попередній спогад' : 'Новий спогад'),
     el('p', { className: 'muted' }, tea.name),
     el('fieldset', { className: 'field' }, el('legend', {}, 'Оцінка з 10'), choiceRow(entry, changed, 'rating', null, RATINGS, '', 'scale'),
       !old && last && el('p', { className: 'muted form-note' }, `Минулого разу: ${last.rating}`)),
@@ -1853,11 +1898,18 @@ function yearArt(days) {
 }
 
 // Частка кожного типу. Кольори сталі: це колір настою.
-function typeShares(sips) {
+// undated: разом із чаюваннями без дати, для «Весь час»
+function typeShares(sips, undated) {
   const count = new Map();
-  sips.forEach(({ tea }) => count.set(tea.type, (count.get(tea.type) || 0) + 1));
-  return [...count].sort((a, b) => b[1] - a[1]).map(([type, times]) => ({ type, times, share: times / sips.length * 100 }));
+  const add = (type, times) => { if (times) count.set(type, (count.get(type) || 0) + times); };
+  sips.forEach(({ tea }) => add(tea.type, 1));
+  if (undated) teas.forEach((tea) => add(tea.type, tea.earlier));
+  const total = [...count.values()].reduce((sum, times) => sum + times, 0);
+  return [...count].sort((a, b) => b[1] - a[1]).map(([type, times]) => ({ type, times, share: times / total * 100 }));
 }
+const undatedSips = () => teas.reduce((sum, tea) => sum + tea.earlier, 0);
+const lastSip = (tea) => (tea.sips.length ? tea.sips[0].at : 0);
+const mostDrunk = () => teas.filter(timesOf).sort((a, b) => timesOf(b) - timesOf(a) || lastSip(b) - lastSip(a))[0];
 function wheel(shares) {
   let from = 0;
   const arcs = shares.map(({ type, share }) => {
@@ -1935,9 +1987,10 @@ const MANIA = {
   types: { draw() {
     const months = PERIODS.find(([key]) => key === mania.period)[2];
     const sips = allSips().filter((sip) => !months || sip.at >= monthStart(months - 1));
-    const shares = typeShares(sips);
+    const shares = typeShares(sips, !months);
+    const total = shares.reduce((sum, { times }) => sum + times, 0);
     return [pillRow(PERIODS, mania.period, (period) => { mania.period = period; refresh(); }),
-      ...(sips.length ? [el('div', { className: 'wheel-box' }, wheel(shares), el('p', {}, el('b', { className: 'num' }, String(sips.length)), plural(sips.length, 'чаювання', 'чаювання', 'чаювань').replace(/^\d+ /, ''))),
+      ...(total ? [el('div', { className: 'wheel-box' }, wheel(shares), el('p', {}, el('b', { className: 'num' }, String(total)), plural(total, 'чаювання', 'чаювання', 'чаювань').replace(/^\d+ /, ''))),
         el('ul', { className: 'rows' }, ...shares.map(({ type, times, share }) => el('li', { className: 'row' }, look(el('span', { className: 'drop' }), type),
           el('span', { className: 'grow' }, type || 'Без типу'), el('b', {}, `${share < 1 ? 'менше 1' : Math.round(share)}%`), el('span', { className: 'muted' }, String(times)))))]
         : [el('p', { className: 'muted lead' }, 'За цей час чаювань немає. Натискай «Заварити», коли п\'єш чай, і тут складеться колесо.')])];
@@ -1966,7 +2019,7 @@ const MANIA = {
     list.length > 0 && teaRows([...list].reverse().map(({ tea, price, rating }) => ({ tea, value: `${rating} з 10`, note: `${money(price)} за 10\u00a0г` })))];
   } },
   taste: { draw: () => { const list = tasteChanges(); return [
-    el('p', { className: 'muted lead' }, list.length ? 'Як змінювалася оцінка від спогаду до спогаду.' : 'Коли оціниш той самий чай удруге, тут буде видно, чи змінився смак. Натисни «Спробував ще раз» на екрані чаю.'),
+    el('p', { className: 'muted lead' }, list.length ? 'Як змінювалася оцінка від спогаду до спогаду.' : 'Коли оціниш той самий чай удруге, тут буде видно, чи змінився смак. Натисни «Додати новий спогад» на екрані чаю.'),
     list.length > 0 && teaRows(list.map(({ tea, ratings }) => {
       const step = ratings[ratings.length - 1].rating - ratings[0].rating;
       const points = ratings.map((item, i) => `${6 + i * 288 / (ratings.length - 1)},${46 - item.rating * 4}`);
@@ -1984,22 +2037,23 @@ const metricHash = (key) => (['habits', 'stats', 'battle'].includes(key) ? `#/${
 const metricBlocks = (key) => ({ habits: habitsBlocks, stats: statsBlocks, battle: battleBlocks }[key] || MANIA[key].draw)();
 
 // Плитка: одне головне число. Без даних каже, чого бракує.
-function metricTile(key, onclick = () => go(metricHash(key))) {
-  const tile = (value, note, wide) => el('button', { className: `tile${value ? '' : ' bare'}${wide ? ' full' : ''}`, onclick },
+function metricTile(key, onclick = () => go(metricHash(key)), draw) {
+  const tile = (value, note, wide) => draw ? draw(value, note) : el('button', { className: `tile${value ? '' : ' bare'}${wide ? ' full' : ''}`, onclick },
     el('span', {}, metricTitle(key)), value ? el('b', {}, value) : null, el('small', {}, note));
   const sips = allSips();
   if (key === 'calendar') {
     const days = sipDays();
     const { now, best } = streaks(days);
+    if (draw) return draw(sips.length ? countSips(sips.length) : '', `найдовша серія: ${countDays(best)}`);
     return el('button', { className: 'panel year-card full', onclick }, el('span', { className: 'log-head' }, el('b', {}, metricTitle(key)), el('b', { className: 'log-value' }, countSips(sips.length))),
       yearArt(days), el('span', { className: 'muted' }, sips.length ? `Серія зараз: ${countDays(now)}, найдовша: ${countDays(best)}` : 'Натискай «Заварити», і дні почнуть зафарбовуватися'));
   }
   if (key === 'habits') {
-    const [tea] = teas.filter((other) => other.sips.length).sort((a, b) => b.sips.length - a.sips.length || b.sips[0].at - a.sips[0].at);
-    return tile(tea && tea.name, tea ? `найчастіше, ${plural(tea.sips.length, 'раз', 'рази', 'разів')}` : 'Рейтинг чаїв, ранок і вечір');
+    const tea = mostDrunk();
+    return tile(tea && tea.name, tea ? `найчастіше, ${plural(timesOf(tea), 'раз', 'рази', 'разів')}` : 'Рейтинг чаїв, ранок і вечір');
   }
   if (key === 'types') {
-    const [top] = typeShares(sips);
+    const [top] = typeShares(sips, true);
     return tile(top && (top.type || 'Без типу'), top ? `${Math.round(top.share)}% чаювань` : 'Які типи п\'єш найбільше');
   }
   if (key === 'cup') {
@@ -2042,26 +2096,143 @@ function metricScreen(key) {
     pin.textContent = on ? 'На головному екрані' : 'На головний екран';
   };
   paintPin();
-  show(el('div', { className: 'metric-bar' }, el('button', { className: 'link top-link', onclick: () => back(1, '#/mania') }, icon('back'), 'Назад'), pin),
-    el('h1', {}, metricTitle(key)), ...metricBlocks(key));
+  show(...metricTop(key, el('div', { className: 'metric-bar' }, el('button', { className: 'link top-link', onclick: () => back(1, '#/mania') }, icon('back'), 'Назад'), pin)), ...metricBlocks(key));
 }
 
-// Огляд: головна метрика розгорнута, решта складена під одним рядком
-let maniaOpen = false;
+// «Чайна манія»: живі графіки на краєвиді або список. Вигляд пам'ятається на цьому телефоні.
+const maniaView = {
+  get charts() { try { return localStorage.getItem('teatoria-maniia') !== 'spysok'; } catch { return true; } },
+  set charts(value) { try { localStorage.setItem('teatoria-maniia', value ? 'hrafiky' : 'spysok'); } catch { /* без пам'яті */ } },
+};
+const GLYPHS = {
+  calendar: 'M5 6.500h14v13H5zM5 10.500h14M9 4v4M15 4v4M9 14h.01M12 14h.01M15 14h.01', habits: ICONS.cup, types: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 4v8l6.500 4.500M12 12L5 15.500',
+  cup: 'M4 9h12c0 5-2 8-4 9H8c-2-1-4-4-4-9zM18.500 5v6M20.500 6.300c-1-1-4-.8-4 .6 0 1.600 4 .7 4 2.400 0 1.400-3 1.700-4.200.5', stock: 'M7 9h10l1 3v6.500a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 6 18.500V12zM8 9V6.500h8V9M9.500 14.500h5',
+  forgotten: ICONS.clock, price: 'M5 4v15.500h15M9 15h.01M12 12.500h.01M14 9h.01M17.500 7.500h.01M16.500 12h.01', taste: 'M4 16l5-5 3.500 3L20 6.500M15.500 6.500H20V11', stats: ICONS.bag, battle: 'M12 4v16M7 20h10M5 7h14M5 7l-2.500 6h5zM19 7l-2.500 6h5z', year: 'M12 4l2.300 5 5.200.6-3.900 3.600 1.100 5.300L12 15.800l-4.700 2.700 1.100-5.300-3.900-3.600 5.200-.6z',
+};
+const METRIC_SCENES = { calendar: 'heicha', habits: 'chervonyi', types: 'ulun-svitlyi', taste: 'haba', year: 'ulun-temnyi', stock: 'zelenyi', forgotten: 'shu', cup: 'zhovtyi', price: 'shen', stats: 'aromat', battle: 'ulun-serednii' };
+const METRIC_GROUPS = [['Як я п\'ю', ['calendar', 'habits', 'types', 'taste', 'year']], ['Моя скриня', ['stock', 'forgotten']], ['Гроші й магазини', ['cup', 'stats', 'price', 'battle']]];
+// Що зробити, щоб метрика ожила
+const METRIC_NEEDS = { calendar: 'Завари будь-який чай', habits: 'Завари будь-який чай', types: 'Завари будь-який чай', year: 'Завари будь-який чай', taste: 'Додай другий спогад про чай', stock: 'Впиши, скільки грам маєш', forgotten: 'Поки таких немає',
+  cup: 'Впиши ціну й порцію чаю', stats: 'Запиши першу покупку', price: 'Оціни 6 чаїв і впиши ціни', battle: 'Додай чай з іншого магазину' };
+const glyph = (key) => svg(`<path d="${GLYPHS[key]}"/>`, '0 0 24 24', { class: 'icon' });
+const brewColor = (type) => (LOOK[type] || LOOK[''])[0];
+const mainMetric = () => (METRICS.some(([key]) => key === home.main) ? home.main : 'calendar');
+
+let maniaTop = 0; // куди повернутися в огляді після перегляду метрики
+
+// Краєвид за заголовком. Верх трохи темніший, щоб білі написи читалися.
+function maniaScene(slug, still) {
+  const sky = SKY[slug].match(/\w\w/g).map((part, i) => Math.round(parseInt(part, 16) * 0.66 + [8, 24, 22][i] * 0.34).toString(16).padStart(2, '0'));
+  document.querySelector('meta[name=theme-color]').content = `#${sky.join('')}`;
+  return el('div', { className: still ? 'mania-scene still' : 'mania-scene' }, el('span', { className: 'scene living' }, sceneImage(slug), el('i', { className: 'mist' }), el('i', { className: 'mist far' })));
+}
+
+const CHART = '0 0 116 40';
+const chartSvg = (markup, name = 'spark') => svg(markup, CHART, { class: name, preserveAspectRatio: 'xMinYMid meet' });
+function chartBars(values, colors) {
+  const top = Math.max(...values, 1);
+  const step = Math.min(24, 118 / values.length);
+  return chartSvg(values.map((value, i) => { const size = Math.max(3, value / top * 38); return `<rect x="${i * step}" y="${40 - size}" width="${step - 5}" height="${size}" rx="3"${colors ? ` style="fill:${colors[i]}"` : ''}/>`; }).join(''));
+}
+const chartDots = (points) => chartSvg(points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.500"/>`).join(''));
+const chartRows = (values) => chartSvg(values.map((value, i) => `<rect${i ? ' class="dim"' : ''} x="0" y="${6 + i * 17}" width="${Math.max(6, value * 11.200)}" height="11" rx="4"/>`).join(''));
+function chartLine(ratings) {
+  const points = ratings.map((rating, i) => [5 + i * 106 / (ratings.length - 1), 37 - rating * 3.300]);
+  return chartSvg(`<polyline points="${points.map((point) => point.join(' ')).join(' ')}"/>${points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4"/>`).join('')}`, 'spark line-chart');
+}
+const vesselChart = (type) => el('img', { className: 'spark vessel-chart', src: `p-${SCENES[type] || 'svii'}.webp`, alt: '' });
+
+// Маленький графік зі справжніх записів
+const SPARKS = {
+  calendar: () => yearArt(sipDays()),
+  habits: () => { const list = teas.filter(timesOf).sort((a, b) => timesOf(b) - timesOf(a)).slice(0, 5); return chartBars(list.map(timesOf), list.map((tea) => brewColor(tea.type))); },
+  types: () => { const node = wheel(typeShares(allSips(), true)); node.classList.add('spark', 'ring'); return node; },
+  taste: () => chartLine(tasteChanges()[0].ratings.map((item) => item.rating)),
+  year: () => vesselChart(yearSummary(new Date().getFullYear()).tea.type),
+  stock: () => {
+    const byType = new Map();
+    supply().stock.forEach((tea) => byType.set(tea.type, (byType.get(tea.type) || 0) + tea.left));
+    const parts = [...byType].sort((a, b) => b[1] - a[1]);
+    const total = parts.reduce((sum, [, left]) => sum + left, 0);
+    let x = 0;
+    return chartSvg(parts.map(([type, left]) => { const size = left / total * 116; const part = `<rect x="${x}" y="22" width="${Math.max(1.500, size - 2)}" height="16" rx="3" style="fill:${brewColor(type)}"/>`; x += size; return part; }).join(''));
+  },
+  forgotten: () => chartSvg(forgotten().slice(0, 5).map((tea, i) => `<circle cx="${9 + i * 23}" cy="28" r="9" style="fill:${brewColor(tea.type)}"/>`).join('')),
+  cup: () => chartBars(cupPrices().slice(0, 7).map((cup) => cup.sum).reverse()),
+  stats: () => chartBars([5, 4, 3, 2, 1, 0].map((ago) => spent(allBuys().filter((buy) => buy.at >= monthStart(ago) && (!ago || buy.at < monthStart(ago - 1)))))),
+  price: () => { const list = pricedRatings(); const top = Math.max(1, ...list.map((item) => item.price)); return chartDots(list.map(({ price, rating }) => [6 + price / top * 104, 36 - rating * 3.200])); },
+  battle: () => chartRows([...families()[0].list].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).slice(0, 2).map((tea) => tea.rating ?? 0)),
+};
+// Бліда заготовка, доки записів замало
+const GHOSTS = {
+  calendar: () => yearArt(new Map()), habits: () => chartBars([5, 4, 3, 2, 1]), types: () => { const node = wheel([{ type: '', share: 60 }, { type: '', share: 40 }]); node.classList.add('spark', 'ring'); return node; },
+  taste: () => chartLine([5, 7, 6, 9]), year: () => vesselChart(''), stock: () => chartSvg('<rect x="0" y="22" width="116" height="16" rx="3"/>'), forgotten: () => chartSvg([0, 1, 2].map((i) => `<circle cx="${9 + i * 23}" cy="28" r="9"/>`).join('')),
+  cup: () => chartBars([1, 2, 3, 4, 5]), stats: () => chartBars([2, 4, 3, 5, 2, 4]), price: () => chartDots([[8, 30], [30, 20], [52, 24], [74, 12], [98, 8]]), battle: () => chartRows([9, 6]),
+};
+function spark(key, filled) {
+  if (filled) return SPARKS[key]();
+  const node = GHOSTS[key]();
+  node.classList.add('ghost');
+  return node;
+}
+
+const metricHead = (key) => el('span', { className: 'metric-head' }, el('i', { className: 'metric-glyph' }, glyph(key)), el('span', { className: 'metric-name' }, metricTitle(key)), el('i', { className: 'metric-go' }, icon('next')));
+function metricCard(key, main) {
+  return metricTile(key, null, (value, note) => {
+    const words = el('span', { className: 'metric-words' }, value ? el('b', {}, value) : null, el('small', {}, value || (key === 'battle' && twins().length) ? note : METRIC_NEEDS[key]));
+    const onclick = () => { maniaTop = scrollY; go(metricHash(key)); };
+    const empty = value ? '' : ' empty';
+    if (main && value && key === 'calendar') {
+      const { now, best } = streaks(sipDays());
+      const count = allSips().length;
+      const word = (n, ...forms) => plural(n, ...forms).replace(/^\S+\s/, '');
+      return el('button', { className: 'metric-card main', onclick }, metricHead(key),
+        el('span', { className: 'metric-nums' }, ...[[count, word(count, 'чаювання', 'чаювання', 'чаювань')], [now, `${word(now, 'день', 'дні', 'днів')} поспіль`], [best, 'найдовша серія']]
+          .map(([n, label]) => el('span', {}, el('b', {}, String(n)), el('small', {}, label)))), spark(key, true));
+    }
+    if (main) return el('button', { className: `metric-card main${empty}`, onclick }, metricHead(key), spark(key, Boolean(value)), words);
+    if (maniaView.charts) return el('button', { className: `metric-card${empty}`, onclick }, metricHead(key), spark(key, Boolean(value)), words);
+    return el('button', { className: `metric-line${empty}`, onclick }, el('span', { className: 'metric-pic' }, sceneImage(METRIC_SCENES[key]), el('i', { className: 'metric-glyph' }, glyph(key))),
+      el('span', { className: 'metric-words' }, el('span', { className: 'metric-name' }, metricTitle(key)), ...words.childNodes), el('i', { className: 'metric-go' }, icon('next')));
+  });
+}
+
+function maniaSwitch() {
+  const button = (charts, name, label) => {
+    const node = el('button', { 'aria-label': label, onclick: () => { if (maniaView.charts !== charts) { maniaView.charts = charts; refresh(); } } }, icon(name));
+    node.setAttribute('aria-pressed', maniaView.charts === charts);
+    return node;
+  };
+  return el('div', { className: 'view-switch', role: 'group', 'aria-label': 'Вигляд метрик' }, button(true, 'chart', 'Графіки'), button(false, 'list', 'Список'));
+}
+
+// Огляд: головна метрика зверху, решта за темами. Дотик відкриває метрику.
 function maniaScreen(key) {
   if (MANIA[key]) { metricScreen(key); return; }
-  const top = [el('button', { className: 'link top-link', onclick: () => back(1, '#/') }, icon('back'), 'Назад'), el('h1', {}, 'Чайна манія')];
-  const choose = async (next) => { if (await saveHome({ main: next })) { maniaOpen = false; await refresh(); scrollTo(0, 0); } };
-  if (!METRICS.some(([other]) => other === home.main)) {
-    show(...top, el('p', { className: 'muted lead' }, 'Обери головну метрику. Вона відкриватиметься тут першою, решта буде поруч, у згорнутому списку.'),
-      el('div', { className: 'tiles' }, ...METRICS.map(([other]) => metricTile(other, () => choose(other)))));
-    return;
-  }
-  const others = el('details', { className: 'others', open: maniaOpen, ontoggle: () => { maniaOpen = others.open; } }, el('summary', {}, 'Усі метрики', icon('next')),
-    el('div', { className: 'tiles' }, ...METRICS.filter(([other]) => other !== home.main).map(([other]) => metricTile(other))));
-  show(...top,
-    el('div', { className: 'block-head main-head' }, el('h2', {}, metricTitle(home.main)), el('button', { className: 'link', onclick: () => choose('') }, 'Обрати іншу')),
-    el('div', { className: 'main-metric' }, ...metricBlocks(home.main).filter(Boolean)), others);
+  const main = mainMetric();
+  const { charts } = maniaView;
+  show(maniaScene(charts ? 'heicha' : 'ulun-svitlyi', charts),
+    el('div', { className: 'mania-head' }, el('button', { className: 'link top-link', onclick: () => back(1, '#/') }, icon('back'), 'Назад'),
+      el('div', { className: 'mania-title' }, el('h1', {}, 'Чайна манія'), maniaSwitch()), el('p', {}, 'Торкнися картки, щоб побачити більше')),
+    metricCard(main, true),
+    ...METRIC_GROUPS.flatMap(([title, keys]) => [el('h2', { className: 'metric-group' }, title), el('div', { className: charts ? 'metric-grid' : 'metric-list' }, ...keys.filter((other) => other !== main).map((other) => metricCard(other)))]));
+}
+
+// Верх окремої метрики: її краєвид, назва і вибір головної
+function metricTop(key, bar) {
+  const first = el('button', { className: 'chip first-metric', onclick: async () => {
+    if (mainMetric() === key && key === 'calendar') { toast('Щоб змінити головну метрику, відкрий іншу й натисни «Показувати першою»'); return; }
+    if (!(await saveHome({ main: mainMetric() === key ? '' : key }))) return;
+    paint();
+    toast(mainMetric() === key ? 'Тепер ця метрика перша в «Чайній манії»' : 'Першим знову буде календар');
+  } });
+  const paint = () => {
+    const on = mainMetric() === key;
+    first.setAttribute('aria-pressed', on);
+    first.textContent = on ? 'Показується першою' : 'Показувати першою';
+  };
+  paint();
+  return [maniaScene(METRIC_SCENES[key]), el('div', { className: 'mania-head metric-title' }, bar, el('h1', {}, metricTitle(key)), first)];
 }
 
 /* ---------- Підсумок року ---------- */
@@ -2330,21 +2501,27 @@ function habitsBlocks() {
   const counts = DAY_PARTS.map((part) => every.filter((sip) => sip.part === part.key).length);
   const untimed = every.filter((sip) => !sip.part).length;
 
-  const ranking = [...new Set(shown.map((sip) => sip.tea))].map((tea) => {
+  // Чаювання без дати рахуємо лише за весь час і без поділу на ранок та вечір
+  const earlier = months ? 0 : undatedSips();
+  const extra = (tea) => (months || chosen ? 0 : tea.earlier);
+  const total = every.length + earlier;
+
+  const ranking = teas.filter((tea) => extra(tea) || shown.some((sip) => sip.tea === tea)).map((tea) => {
     const mine = shown.filter((sip) => sip.tea === tea);
     const inPart = DAY_PARTS.map((part) => mine.filter((sip) => sip.part === part.key).length);
     const top = Math.max(...inPart);
     // Звичку називаємо лише тоді, коли є з чого: щонайменше три чаювання і один явний час доби
     const habit = mine.length >= 3 && top > mine.length / 2 ? DAY_PARTS[inPart.indexOf(top)].often : '';
-    return { tea, times: mine.length, last: Math.max(...mine.map((sip) => sip.at)), habit };
+    return { tea, times: mine.length + extra(tea), last: Math.max(0, ...mine.map((sip) => sip.at)), habit };
   }).sort((a, b) => b.times - a.times || b.last - a.last);
 
   return [
     pillRow(PERIODS, habits.period, (period) => change({ period })),
     el('section', { className: 'panel total' },
-      el('p', { className: 'num' }, countSips(every.length)),
-      el('p', { className: 'muted' }, every.length ? [plural(new Set(every.map((sip) => sip.tea)).size, 'різний чай', 'різні чаї', 'різних чаїв'), weight && grams(weight)].filter(Boolean).join(', ')
-        : 'Натискай «Заварити», коли п\'єш чай, і тут складеться рейтинг.')),
+      el('p', { className: 'num' }, countSips(total)),
+      el('p', { className: 'muted' }, total ? [plural(teas.filter((tea) => (!months && tea.earlier) || every.some((sip) => sip.tea === tea)).length, 'різний чай', 'різні чаї', 'різних чаїв'), weight && grams(weight)].filter(Boolean).join(', ')
+        : 'Натискай «Заварити», коли п\'єш чай, і тут складеться рейтинг.'),
+      earlier > 0 && el('p', { className: 'muted' }, `Без дати: ${earlier}. Вони є в рейтингу, але не в календарі.`)),
     every.length > 0 && el('section', { className: 'block' }, el('h2', {}, 'Коли п\'ю'),
       el('ul', { className: 'bars' }, ...DAY_PARTS.map((part, i) => {
         const line = el('i');
@@ -2355,7 +2532,7 @@ function habitsBlocks() {
         return el('li', {}, node);
       })),
       untimed > 0 && el('p', { className: 'muted form-note' }, `Ще ${countSips(untimed)} без години: відома лише дата спогаду.`)),
-    every.length > 0 && el('section', { className: 'block' },
+    total > 0 && el('section', { className: 'block' },
       el('div', { className: 'block-head' }, el('h2', {}, chosen ? chosen.title : 'Найчастіше'),
         chosen && el('button', { className: 'link', onclick: () => change({ part: '' }) }, 'Увесь день')),
       ranking.length ? el('ol', { className: 'rows' }, ...ranking.map(({ tea, times, habit }, i) => el('li', { className: 'row' },
@@ -2616,6 +2793,8 @@ function readBackup(text) {
       drunk: Number(t.drunk) || null,
       brewed: Number(t.brewed) || null,
       once: Boolean(t.once),
+      old: Boolean(t.old),
+      earlier: Number.isInteger(t.earlier) && t.earlier > 0 ? t.earlier : 0,
       out: Boolean(t.out),
       tasted: Number(t.tasted) || null,
       kept: Number(t.kept) || null,
@@ -2733,15 +2912,15 @@ async function draw() {
   current = null; // прокручування під час заміни екрана не запам'ятовуємо
   closePopup();
   viewer.close();
-  tabs.hidden = ['new', 'once', 'edit', 'again', 'timer', 'grams'].includes(screen);
+  tabs.hidden = ['new', 'once', 'old', 'edit', 'again', 'timer', 'grams'].includes(screen);
   for (const button of tabs.querySelectorAll('[data-tab]')) {
     if (button.dataset.tab === tab) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
   setMood(screen === 'tea' || screen === 'timer' ? tea : null);
   let settle;
-  if (screen === 'new' || screen === 'once') await editScreen(null, screen === 'once');
-  else if (screen === 'edit' && tea) settle = await editScreen(tea, tea.once, part === 'review');
+  if (['new', 'once', 'old'].includes(screen)) await editScreen(null, screen !== 'new', false, screen === 'old');
+  else if (screen === 'edit' && tea) settle = await editScreen(tea, tea.once, part === 'review', tea.once && tea.old);
   else if (screen === 'again' && tea) await againScreen(tea, part ? tea.past[part] : null);
   else if (screen === 'battle') battleScreen(id);
   else if (screen === 'habits') metricScreen('habits');
@@ -2754,10 +2933,11 @@ async function draw() {
   else if (screen === 'teas') listScreen();
   else chestScreen();
   if (tab) {
+    maniaTop = 0;
     scrolls[tab] = scrolls[tab] || 0;
     scrollTo(0, scrolls[tab]);
     current = tab;
-  } else scrollTo(0, 0);
+  } else if (screen === 'mania' && !id) { scrollTo(0, maniaTop); maniaTop = 0; } else scrollTo(0, 0);
   if (settle) settle();
 }
 
